@@ -6,6 +6,12 @@
 - 保留项目级官方技能，规则见 [AGENTS.md](../AGENTS.md)。在 DeepSeek Harness 中请以本仓库为工作目录打开会话，查找 `/rattle` 和 `/antt`。在 DSH 的 PowerShell 工具内运行 `& .\scripts\check-skills.ps1` 可独立检查本机技能发现器。已使用桌面版 0.4.0-rc.2 在项目根与 src 子目录实测：两套技能均可发现、读取，模型及用户调用标记均为真。这不代表其他工作目录中的会话已挂载或加载技能。
 - 上游快照：[anthropics/rattle 的 skills 目录](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/skills)。`rattle`、`antt` 两个目录及三份参考文档按原样复制。上游 [LICENSE](../.agents/upstream-rattle/LICENSE) 和 [NOTICE](../.agents/upstream-rattle/NOTICE) 随该快照提供。播放器项目采用 [Apache-2.0](../LICENSE)，第三方声明见 [NOTICE](../NOTICE)。更新上游时核对提交及文件差异。
 
+## GitHub 首次公开发行准备 · 0.12
+
+公开基线为 `8a7bcef`。GitHub Actions [首次运行](https://github.com/feiwell/RattlePlayer/actions/runs/52956668880) 在 Ubuntu 24.04 和 Windows 2025 上通过 `python -B tests/check.py`。这是 Rust 兼容回归。此次未重新构建 Rattle 或执行形式化证明。发布包沿用性能版的免证明 ELF，SHA-256 为 `75f200a1418d78548c3c89b63e9fbedfb6ba36e21e48f7fb2c2728493308dad2`。证明范围见[验证进度](VERIFICATION.md)。
+
+发布 ZIP 在 450 个原始文件之外补入项目 LICENSE、NOTICE 和两个 Tcl/Tk 许可副本。454 项 CRC 通过，原始文件解压内容逐项相同。发布 ZIP SHA-256 为 `d9e3f815821874935381c5700f7d6a75bdf5dcb8af21301bf9b34ee6b09fa444`。按[便携说明](PORTABLE.md)运行解压后的 `RattlePlayer.exe --self-test`，隐藏 Tk 和 waveOut 静音自检退出码为 0。首页 GIF 使用同一版程序播放原创 Twilight 样片，离屏采集 96 帧，时长 8 秒。性能图引用既有[实测记录](PERFORMANCE.md)，未重测吞吐。
+
 ## 性能测试版 0.12 · 2026-12-31
 
 按用户要求暂停形式化证明工作，默认 `//:rattleplayer` 改为 `proved = False`、O3、全程序优化与 SIMD。该目标供日常构建、本地播放、基准和打包使用，只在受控环境处理可信样本。原有证明材料和手动构建目标 `//:rattleplayer.checked` 分开留存。本轮没有运行证明或更换播放内核。

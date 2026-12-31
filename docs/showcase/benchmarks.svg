@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 484" width="1120" height="484" role="img" aria-labelledby="title desc">
+<title id="title">Time to first raw frame and throughput</title>
+<desc id="desc">RattlePlayer returned the first frame sooner on all three clips. FFmpeg delivered more frames per second. Each column uses its own linear scale starting at zero.</desc>
+<rect width="1120" height="484" rx="22" fill="#0c1532"/>
+<g font-family="Segoe UI,DejaVu Sans,Arial,sans-serif" fill="#edf4ff" font-size="20">
+  <rect x="34" y="26" width="19" height="19" rx="4" fill="#61f4cf"/>
+  <text x="64" y="43">RattlePlayer 0.12 · prefetch</text>
+  <rect x="428" y="26" width="19" height="19" rx="4" fill="#ffb583"/>
+  <text x="458" y="43">FFmpeg 9.1 · auto</text>
+  <text x="1088" y="43" text-anchor="end" fill="#acbfdf" font-size="18">CPU only   /   i7-14700HX</text>
+  <path d="M32 70H1088M32 224H1088M32 321H1088M32 418H1088" fill="none" stroke="#304165"/>
+  <g font-size="21" font-weight="bold">
+    <text x="34" y="110">Video sample</text>
+    <text x="304" y="110">First frame · ms ↓</text>
+    <text x="720" y="110">Throughput · fps ↑</text>
+  </g>
+  <path d="M304 136V399M720 136V399" stroke="#556486"/>
+  <text x='34' y='165' font-weight='bold'>1080p H.264</text><text x='34' y='193' font-size='17' fill='#acbfdf'>4 slices · 144 frames</text>
+  <rect x='304' y='145' width='21.45' height='17' rx='4' fill='#61f4cf'/><text x='335.45' y='161' fill='#61f4cf'>11.17</text>
+  <rect x='720' y='145' width='99.78' height='17' rx='4' fill='#61f4cf'/><text x='829.78' y='161' fill='#61f4cf'>207.87</text>
+  <rect x='304' y='174' width='56.54' height='17' rx='4' fill='#ffb583'/><text x='370.54' y='190' fill='#ffb583'>29.45</text>
+  <rect x='720' y='174' width='271.79' height='17' rx='4' fill='#ffb583'/><text x='1001.79' y='190' fill='#ffb583'>566.22</text>
+  <text x='34' y='262' font-weight='bold'>1080p HEVC</text><text x='34' y='290' font-size='17' fill='#acbfdf'>Main 10 · 144 frames</text>
+  <rect x='304' y='242' width='51.55' height='17' rx='4' fill='#61f4cf'/><text x='365.55' y='258' fill='#61f4cf'>26.85</text>
+  <rect x='720' y='242' width='64.68' height='17' rx='4' fill='#61f4cf'/><text x='794.68' y='258' fill='#61f4cf'>134.74</text>
+  <rect x='304' y='271' width='75.88' height='17' rx='4' fill='#ffb583'/><text x='389.88' y='287' fill='#ffb583'>39.52</text>
+  <rect x='720' y='271' width='163.33' height='17' rx='4' fill='#ffb583'/><text x='893.33' y='287' fill='#ffb583'>340.27</text>
+  <text x='34' y='359' font-weight='bold'>4K HEVC</text><text x='34' y='387' font-size='17' fill='#acbfdf'>Main 10 · 96 frames</text>
+  <rect x='304' y='339' width='143.02' height='17' rx='4' fill='#61f4cf'/><text x='457.02' y='355' fill='#61f4cf'>74.49</text>
+  <rect x='720' y='339' width='16.99' height='17' rx='4' fill='#61f4cf'/><text x='746.99' y='355' fill='#61f4cf'>35.40</text>
+  <rect x='304' y='368' width='272.33' height='17' rx='4' fill='#ffb583'/><text x='586.33' y='384' fill='#ffb583'>141.84</text>
+  <rect x='720' y='368' width='31.53' height='17' rx='4' fill='#ffb583'/><text x='761.53' y='384' fill='#ffb583'>65.68</text>
+  <text x="34" y="458" font-size="18" fill="#acbfdf">WSL2 Ubuntu   /   Median of 5 runs at 1080p and 6 at 4K   /   Includes process startup and pipe I/O</text>
+</g>
+</svg>

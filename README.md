@@ -1,28 +1,74 @@
-# RattlePlayer
+![RattlePlayer — A media player with a Rattle core](docs/showcase/banner.svg)
 
-## Help verify a media player, one function at a time
+<p align="center">
+  <a href="https://github.com/feiwell/RattlePlayer/actions/workflows/core.yml"><img alt="Rust compatibility on Linux and Windows" src="https://github.com/feiwell/RattlePlayer/actions/workflows/core.yml/badge.svg?branch=main"></a>
+  &nbsp; <a href="https://github.com/feiwell/RattlePlayer/releases/tag/v0.12.0"><strong>Download v0.12.0</strong></a>
+  &nbsp; · &nbsp; <a href="#中文介绍">中文指南</a>
+  &nbsp; · &nbsp; <a href="https://github.com/feiwell/RattlePlayer/discussions">Discussions</a>
+  &nbsp; · &nbsp; <a href="LICENSE">Apache-2.0</a>
+</p>
 
-RattlePlayer is an experimental local player with a [Rattle](https://github.com/anthropics/rattle) core. It parses MP4 and Matroska and decodes subsets of H.264, HEVC, AAC, AC-3, MP3 and FLAC. Playback runs without FFmpeg. We use FFmpeg for reference comparisons and generating test inputs.
+**RattlePlayer** plays local media with software decoders written in [Rattle](https://github.com/anthropics/rattle). It reads MP4 and Matroska, decodes subsets of H.264, HEVC (including Main 10), AAC and AC-3, and plays WAV, FLAC and MP3. Playback runs without FFmpeg. We use it to generate test inputs and compare outputs.
 
-**Can a decoder safely advance past an MP4 box when its length comes from the file?** Start with the [implementation and contracts](verified/mp4_box/src/lib.rt), [specification](verified/mp4_box/specs/Lib.antt) and [proofs](verified/mp4_box/proofs/Lib.antt). Help connect local guarantees like these to the code that calls them.
+**Help verify one small part.** Can an MP4 parser safely advance past a box when the file itself supplies its length? Follow [the contract](verified/mp4_box/src/lib.rt) into [the caller](src/isobmff.rs#L22-L37) and [share a proof sketch](https://github.com/feiwell/RattlePlayer/issues/2). English and Chinese are welcome.
 
-**Status · 0.12** — The default performance build skips proofs. Use trusted local inputs only. The [22 modules](verified/) contain specifications and proof work. They do not establish end-to-end correctness or cover the new parallel paths.
+![Playing Twilight with HEVC Main 10, Chinese subtitles, a live timeline and the playlist](docs/showcase/playback.gif)
 
-### Try the core tests
+*Twilight · 8 seconds of muted playback captured from the desktop renderer at 12 fps. The source runs at 24 fps.*
 
-With Python 3 and a recent stable Rust toolchain on PATH, run from the repository root.
+## Try it on Windows
+
+> **Experimental build.** The performance release skips formal proof checks. Use only trusted local files in a controlled environment.
+
+1. Check for Windows x64, an x86-64-v3 CPU, .NET Framework 4.x, a default audio device and WSL2 with a distribution named **Ubuntu**. Run `wsl -l -v` to check the distribution.
+2. Download the [Windows x64 + WSL2 ZIP](https://github.com/feiwell/RattlePlayer/releases/download/v0.12.0/RattlePlayer-Performance-0.12-Windows-x64-WSL2.zip) and [checksum](https://github.com/feiwell/RattlePlayer/releases/download/v0.12.0/SHA256SUMS.txt). Extract the whole archive to a local drive accessible from WSL. Open `RattlePlayer.exe`.
+3. Press **Ctrl+O**, choose the included `Twilight-10-Tracks.mkv` and press **Space**. Use **A** to switch audio tracks and **T** to change subtitles. The current interface is in Chinese.
+
+## Contribute a test or proof
+
+| Start with | First contribution |
+| --- | --- |
+| [#1 · Frame cache](https://github.com/feiwell/RattlePlayer/issues/1) | Add a Rust test for two frames with the same timestamp. No Rattle toolchain required. |
+| [#2 · MP4 bounds](https://github.com/feiwell/RattlePlayer/issues/2) | Show why the parser can read a tag and move to the next box. A written argument is welcome. |
+| [#3 · Benchmarks](https://github.com/feiwell/RattlePlayer/issues/3) | Repeat a software decode comparison on a different CPU. |
+
+From the repository root, with Python 3 and stable Rust on PATH, run the same compatibility suite used by [GitHub Actions](.github/workflows/core.yml).
 
 ```sh
 python -B tests/check.py
 ```
 
-This runs the Rust compatibility adapter and regression vectors. The Windows player requires a separate WSL2 Ubuntu toolchain. The packaging instructions below describe the maintainer’s local build. This source snapshot does not include an installer.
+The [test adapter](tests/rust_host.py) compiles shared code with rustc and strips proof annotations. For a Rattle build, see [the WSL setup](#本机-wsl2-环境ubuntu-x86-64) and [contributor guide](CONTRIBUTING.md).
 
-[Contribute in English or Chinese](CONTRIBUTING.md) · [Open tasks](https://github.com/feiwell/RattlePlayer/issues) · [Benchmarks](docs/PERFORMANCE.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
+## Verification progress
+
+| Scope | Current evidence |
+| --- | --- |
+| Local contracts | [22 libraries](docs/VERIFICATION.md) have specifications and AnTT proof sources. Earlier checks include [MP4 box bounds](verified/mp4_box/README.md), [frame allocation](verified/frame_layout/README.md) and [PCM gain](verified/pcm_gain/README.md). |
+| Optimized decoder | [Default build](BUILD.bazel) uses `proved = False`. Parallel decoding and prefetch have regression tests. Proof work remains open. |
+| Whole player | No end-to-end correctness or safety proof. The [verification map](docs/VERIFICATION.md) distinguishes each local claim from the remaining work. |
+
+## Software decoding vs FFmpeg
+
+On these three clips RattlePlayer returned the first raw frame sooner. FFmpeg delivered more frames per second over the full run. Both measurements include startup, demux, decode and pipe transfer. Neither includes display refresh.
+
+![RattlePlayer vs FFmpeg 9.1 on three clips. For 1080p H.264 the first frame took 11.17 vs 29.45 ms, and throughput was 207.87 vs 566.22 fps.](docs/showcase/benchmarks.svg)
+
+On a 60-second stereo signal at 44.1 kHz, MP3 file conversion to 48 kHz PCM took **46.16 ms** for RattlePlayer and **70.20 ms** for FFmpeg. RattlePlayer consumed more CPU time on that run. Thread budgets and resampling filters differ. See [all samples, CPU costs and reproduction commands](docs/PERFORMANCE.md).
+
+## How playback works
+
+![Rattle indexes tracks in WSL2 and sends video and PCM to Windows. The waveOut clock drives frame presentation.](docs/showcase/architecture.svg)
+
+Trace a frame through [MP4 indexing](src/isobmff.rs), [HEVC reconstruction](src/hevc.rs), [display ordering](src/video.rs) and [Windows transport](desktop/transport.py). The desktop uses NumPy and Pillow for presentation and supports embedded text tracks and external SRT / ASS subtitles.
+
+[Logo](docs/showcase/logo.svg) · [License](LICENSE) · [Third-party notices](NOTICE) · [Development log](docs/PROJECT.md)
 
 ## 中文介绍
 
-欢迎一起做形式化验证。可以先从一个函数、一条边界测试或一次独立复测开始，详见[贡献指南](CONTRIBUTING.md)。默认性能版跳过证明，请只在受控环境使用可信样本。
+[下载 0.12 公开版](https://github.com/feiwell/RattlePlayer/releases/tag/v0.12.0) · [验证进度](docs/VERIFICATION.md) · [参与贡献](CONTRIBUTING.md) · [中文讨论](https://github.com/feiwell/RattlePlayer/discussions)
+
+欢迎从一个测试或一段推导开始。想试试 Rust，可以给[相同时间戳的两帧画面](https://github.com/feiwell/RattlePlayer/issues/1)写测试。想参与证明，可以看 [MP4 盒长度如何约束解析器](https://github.com/feiwell/RattlePlayer/issues/2)。当前性能版跳过证明，请只在受控环境使用可信样本。
 
 RattlePlayer 支持本地 WAV / FLAC / MP3、部分 H.264 和 H.265 的 MKV、MP4 及独立帧视频，支持 MKV 多音轨、内嵌文本及 SRT / ASS 外挂字幕。Rattle 核心负责容器解析、AVC / HEVC 与音频解码、定位和重采样。Windows 桌面使用 Pillow 处理 JPEG / PNG，并用 NumPy 和 Pillow 转换和显示画面，使用 waveOut 输出 PCM。播放时不调用 FFmpeg、OpenCV、MPV 或 VLC；核心仍在 WSL2 运行。
 

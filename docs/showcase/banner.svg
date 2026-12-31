@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="name description">
+  <title id="name">RattlePlayer</title>
+  <desc id="description">A media player with a Rattle core. A sound wave leads into a pixel-art sunset over a mountain lake.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#0c1532"/>
+      <stop offset=".42" stop-color="#293973"/>
+      <stop offset=".68" stop-color="#786197"/>
+      <stop offset="1" stop-color="#ff9481"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#396297"/>
+      <stop offset=".5" stop-color="#243c70"/>
+      <stop offset="1" stop-color="#142346"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#0c1532"/>
+      <stop offset=".44" stop-color="#0c1532"/>
+      <stop offset=".58" stop-color="#0c1532" stop-opacity=".94"/>
+      <stop offset=".77" stop-color="#0c1532" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="320" fill="#0c1532"/>
+  <rect x="484" width="796" height="214" fill="url(#sky)"/>
+  <rect x="484" y="214" width="796" height="106" fill="url(#lake)"/>
+  <!-- Stars, the last clouds of the day and a stepped solar disc. -->
+  <path fill="#b6e8fc" d="M787 23h3v3h-3zm47 45h3v3h-3zm31-24h3v3h-3zm73-8h3v3h-3zm58 14h3v3h-3zm91-34h3v3h-3zm54 24h3v3h-3zm92-20h3v3h-3z"/>
+  <path fill="#88f8ed" d="M899 68h3v5h5v3h-5v5h-3v-5h-5v-3h5zm285-10h3v5h5v3h-5v5h-3v-5h-5v-3h5z"/>
+  <path fill="#b38bb1" d="M808 108h67v-4h34v4h17v4H808zm281-30h26v-4h40v4h18v4h-84z"/>
+  <path fill="#ffcd96" d="M968 120h4v-12h4v-8h8v-8h8v-8h12v-4h12v-4h32v4h12v4h12v8h8v8h8v8h4v12h4v12H968z"/>
+  <path fill="#ffae7e" d="M968 136h128v12H968zm4 16h120v8H972zm4 12h112v8H976zm8 12h96v4h-96z"/>
+  <path fill="#fca48e" d="M888 136h28v-4h36v4h44v4H888zm164-16h36v-4h48v4h40v4h-124z"/>
+
+  <!-- Distant ridges. -->
+  <path fill="#58558c" d="M692 214v-74h96v-8h36v12h28v12h44v-8h16v-8h12v8h8v8h20v8h12v8h20v12h24v8h28v-8h16v-8h16v-12h12v-12h8v-8h20v-8h12v-8h20v-8h52v-8h36v102z"/>
+  <path fill="#35437a" d="M684 214v-86h128v-8h36v12h16v4h8v8h8v8h12v4h12v12h20v8h8v8h24v8h20v8h20v14h52v-14h20v-8h16v-8h8v-8h16v-8h12v-8h12v-4h12v-12h12v-8h8v-4h8v-8h8v-4h12v-8h12v-8h16v-8h24v8h16v8h20v102z"/>
+  <path fill="#586699" d="M1144 144h12v-8h8v-4h8v-8h8v-4h12v-8h12v-8h16v-8h12v8h-8v8h-12v8h-16v8h-8v8h-16v8h-8v8h-20zm-288-12h8v4h8v8h8v8h-12v-8h-12z"/>
+  <path fill="#1c305d" d="M664 216v-80h112v12h64v8h16v16h24v12h32v8h16v8h20v8h28v8zm416 0v-8h24v-4h20v-8h24v-12h20v-8h28v-12h20v-4h24v-8h40v64z"/>
+
+  <!-- Reflections. -->
+  <path fill="#6fbac9" d="M808 224h120v4H808zm100 32h44v4h-44zm-36 28h76v4h-76zm56 20h28v4h-28zm196-80h92v4h-92zm4 28h36v4h-36zm-40 28h68v4h-68z"/>
+  <path fill="#ffb487" d="M996 214h84v4h-84zm16 10h56v4h-56zm-32 8h60v4h-60zm68 0h36v4h-36zm-48 12h60v4h-60zm16 12h44v4h-44zm-12 12h32v4h-32zm44 0h28v4h-28zm-36 12h36v4h-36zm20 16h32v4h-32zm-20 12h20v4h-20z"/>
+  <path fill="#557bb0" d="M968 224h32v4h-32zm-64 16h68v4h-68zm172 0h16v4h-16zm-116 16h36v4h-36zm-28 16h56v4h-56zm32 20h40v4h-40zm116-32h24v4h-24zm-8 40h40v4h-40z"/>
+
+  <!-- A single sail visible from the pines. -->
+  <path fill="#101b39" d="M1092 246h48v4h-4v4h-36v-4h-8zm22-48h4v48h-4z"/>
+  <path fill="#ffe3b2" d="M1110 206h4v36h-20v-8h4v-8h4v-8h4v-8h4z"/>
+  <path fill="#ff9878" d="M1118 214h4v8h4v8h4v4h4v8h-16z"/>
+  <path fill="#152444" d="M1096 258h32v4h-32zm12 8h16v4h-16z"/>
+  <path fill="#0c1532" d="M1280 320h-176v-8h32v-8h24v-12h20v-12h16v-8h16v-8h24v-8h20v-8h24zM608 320v-98h156v8h36v8h20v12h24v8h16v8h20v12h20v8h16v12h24v12h36v10z"/>
+  <g fill="#0c1532">
+    <path id="pine" d="M1232 140h4v16h4v12h4v8h4v8h4v4h-12v4h4v8h4v4h4v8h4v4h-12v4h4v8h4v4h4v8h4v4h-20v28h-12v-28h-20v-4h4v-8h4v-4h4v-8h4v-4h-12v-4h4v-8h4v-4h4v-8h4v-4h-12v-4h4v-8h4v-8h4v-12h4z"/>
+    <path d="M1194 198h4v12h4v8h4v8h4v4h-8v4h4v8h4v4h4v4h-8v4h4v4h4v4h4v4h-16v24h-12v-24h-16v-4h4v-4h4v-4h4v-4h-8v-4h4v-4h4v-8h4v-4h-8v-4h4v-8h4v-8h4zM1268 104h8v20h4v142h-20v-32h-16v-8h4v-8h4v-8h4v-8h4v-8h4v-8h-16v-4h4v-8h4v-8h4v-8h4v-8h-12v-4h4v-8h4v-8h4v-8h4z"/>
+  </g>
+  <rect width="1280" height="320" fill="url(#fade)"/>
+
+  <!-- Waveform and play mark, shared with logo.svg. -->
+  <g transform="translate(64 80) scale(.75)">
+    <rect width="128" height="128" rx="32" fill="#61f4cf"/>
+    <g stroke="#0c1532" stroke-width="12" stroke-linecap="round">
+      <path d="M23 55v18M42 29v70M61 40v48"/>
+      <path d="M80 51l23 13-23 13" fill="none" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Drawn letterforms preserve spacing across renderers. -->
+  <g transform="translate(191 95) scale(.96)" fill="none" stroke="#f4f8ff" stroke-width="11" stroke-linejoin="round">
+    <path d="M0 70V0h24a19 19 0 0 1 0 38H0m22 0 24 32"/>
+    <path d="M102 18v52m0-26a21 22 0 1 1-42 0 21 22 0 1 1 42 0"/>
+    <path d="M115 23h32m-23-19v48q0 16 15 15l8-1M154 23h32m-23-19v48q0 16 15 15l8-1M201-3v73"/>
+    <path d="M220 44h40q0-22-20-22t-20 22c0 23 22 30 38 16"/>
+    <g stroke="#61f4cf">
+      <path d="M283 70V0h24a20 20 0 0 1 0 40h-24M344-3v73"/>
+      <path d="M405 18v52m0-26a21 22 0 1 1-42 0 21 22 0 1 1 42 0"/>
+      <path d="M420 20l22 49m21-49-24 57q-5 13-18 12"/>
+      <path d="M473 44h40q0-22-20-22t-20 22c0 23 22 30 38 16M531 18v52m0-27q0-22 24-22"/>
+    </g>
+  </g>
+  <text x="65" y="231" fill="#c2d5ec" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="30">A media player with a Rattle core</text>
+  <g stroke="#61f4cf" stroke-width="5" stroke-linecap="round" transform="translate(0 45) scale(1 .8)">
+    <path d="M605 220v3m11-10v17m11-23v29m11-25v21m11-16v11m11-22v33m11-39v45m11-33v21m11-15v9m11-12v15m11-8v1"/>
+  </g>
+</svg>

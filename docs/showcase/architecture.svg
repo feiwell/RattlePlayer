@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="392" viewBox="0 0 1120 392" role="img" aria-labelledby="title desc">
+  <title id="title">How a local MP4 or MKV reaches the screen and speakers</title>
+  <desc id="desc">Rattle on Ubuntu in WSL2 indexes the file and decodes video and audio. Separate pipes deliver frames and PCM to Windows. The waveOut playback position drives video scheduling.</desc>
+  <rect width="1120" height="392" rx="22" fill="#0c1532"/>
+  <rect x="693" y="14" width="413" height="364" rx="16" fill="#1b2547"/>
+  <g font-family="Segoe UI,DejaVu Sans,Arial,sans-serif" font-size="18" fill="#aec5e8">
+    <g font-size="22" font-weight="bold">
+      <text x="34" y="53" fill="#61f4cf">Rattle core</text>
+      <text x="719" y="53" fill="#ffb583">Windows desktop</text>
+    </g>
+    <text x="206" y="53">Ubuntu on WSL2</text>
+    <text x="1078" y="53" text-anchor="end">Python / Tk</text>
+    <g stroke-width="1.6" stroke="#398885" fill="#102d40">
+      <rect x="34" y="157" width="191" height="106" rx="13"/>
+      <rect x="278" y="89" width="257" height="96" rx="13"/>
+      <rect x="278" y="235" width="257" height="96" rx="13"/>
+    </g>
+    <g stroke="#b87a69" stroke-width="1.6" fill="#34283d">
+      <rect x="719" y="89" width="359" height="96" rx="13"/>
+      <rect x="719" y="235" width="359" height="96" rx="13"/>
+    </g>
+    <g fill="none" stroke="#61f4cf" stroke-width="3" stroke-linejoin="round">
+      <path d="M225 210H250V137H274m-10-8 10 8-10 8M250 210V283H274m-10-8 10 8-10 8"/>
+      <path d="M535 137H715m-10-8 10 8-10 8M535 283H715m-10-8 10 8-10 8"/>
+    </g>
+    <path d="M748 235V189m-8 10 8-10 8 10" stroke="#ffb583" fill="none" stroke-width="3"/>
+    <text x="768" y="217" fill="#ffb583">Playback clock</text>
+    <g text-anchor="middle">
+      <g fill="#f5f7ff" font-size="21" font-weight="bold">
+        <text x="130" y="203">MP4 / MKV</text>
+        <text x="406" y="129">Video decode</text>
+        <text x="406" y="275">Audio decode</text>
+        <text x="899" y="129">Frame display</text>
+        <text x="899" y="275">waveOut</text>
+      </g>
+      <text x="130" y="234">Index tracks</text>
+      <text x="406" y="159">H.264 / HEVC</text>
+      <text x="406" y="305">Mix and resample</text>
+      <text x="899" y="159">Color mapping and subtitles</text>
+      <text x="899" y="305">Windows audio device</text>
+      <text x="623" y="122" fill="#61f4cf">YUV / RGB</text>
+      <text x="623" y="268" fill="#61f4cf">48 kHz PCM</text>
+    </g>
+    <text x="34" y="366">The desktop requests frames and sends playback controls to the core.</text>
+  </g>
+</svg>

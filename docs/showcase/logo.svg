@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="name">
+  <title id="name">RattlePlayer</title>
+  <rect width="128" height="128" rx="32" fill="#61f4cf"/>
+  <g stroke="#0c1532" stroke-width="12" stroke-linecap="round">
+    <path d="M23 55v18M42 29v70M61 40v48"/>
+    <path d="M80 51l23 13-23 13" fill="none" stroke-linejoin="round"/>
+  </g>
+</svg>
