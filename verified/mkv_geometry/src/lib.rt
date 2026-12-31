@@ -1,0 +1,73 @@
+#![targets("x86_64-linux")]
+
+// RFC 9559 §5.1.4.1.28.8–14. Store crop in display order (left, top,
+// right, bottom), then display unit, display width and display height.
+type Fields = [Option<usize>; 7];
+
+#[total]
+pub fn slot(id: usize) -> Option<usize>
+    ensures exact { result ≡ specs.slot id }
+    ensures bound { (i : ℕ) → result ≡ Some i → i < 7 }
+{
+    match id {
+        0x54cc => Some(0),
+        0x54bb => Some(1),
+        0x54dd => Some(2),
+        0x54aa => Some(3),
+        0x54b2 => Some(4),
+        0x54b0 => Some(5),
+        0x54ba => Some(6),
+        _ => None,
+    }
+}
+
+#[total]
+pub fn add(mut fields: Fields, index: usize, raw: Option<usize>) -> Option<Fields>
+    ensures exact { result ≡ specs.add fields index raw }
+{
+    if index >= 7 || fields[index].is_some() { return None; }
+    // Crop and unit have zero defaults. An explicitly empty dimension
+    // cannot specify a positive display size.
+    fields[index] = Some(if index < 5 { raw.unwrap_or(0) } else { raw? });
+    Some(fields)
+}
+
+#[total]
+fn dimension(specified: Option<usize>, visible: usize) -> Option<usize>
+    ensures exact { result ≡ specs.dimension specified visible }
+    ensures valid { (n : ℕ) → result ≡ Some n → (0 < n) × (n < 2 ^ 32) }
+{
+    let n = specified.unwrap_or(visible);
+    if n == 0 || n > 0xffffffff { return None; }
+    Some(n)
+}
+
+#[total]
+fn display(width: usize, height: usize, unit: usize, x: Option<usize>, y: Option<usize>) -> Option<Option<(usize, usize)>>
+    ensures exact { result ≡ specs.display width height unit x y }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some (Some p) → (0 < p.0) × (p.0 < 2 ^ 32) × (0 < p.1) × (p.1 < 2 ^ 32) }
+{
+    if unit > 4 { return None; }
+    if x.is_none() && y.is_none() { return Some(None); }
+    // Only a pixel dimension may be inferred independently. Otherwise
+    // both dimensions must be present, in the same units.
+    if unit != 0 && (x.is_none() || y.is_none()) { return None; }
+    Some(Some((dimension(x, width)?, dimension(y, height)?)))
+}
+
+#[total]
+pub fn resolve(width: usize, height: usize, fields: Fields) -> Option<([usize; 4], Option<(usize, usize)>)>
+    ensures exact { result ≡ specs.resolve width height fields }
+    ensures visible { (p : List ℕ × Option (ℕ × ℕ)) → result ≡ Some p → specs.visible width height p.0 ≡ true }
+    ensures bounds { (crop : List ℕ) (pair : ℕ × ℕ) → result ≡ Some (crop, Some pair) → (0 < pair.0) × (pair.0 < 2 ^ 32) × (0 < pair.1) × (pair.1 < 2 ^ 32) }
+{
+    let left = fields[0].unwrap_or(0);
+    let top = fields[1].unwrap_or(0);
+    let right = fields[2].unwrap_or(0);
+    let bottom = fields[3].unwrap_or(0);
+    if left >= width || right >= width - left || top >= height || bottom >= height - top {
+        return None;
+    }
+    let pair = display(width-left-right, height-top-bottom, fields[4].unwrap_or(0), fields[5], fields[6])?;
+    Some(([left, top, right, bottom], pair))
+}

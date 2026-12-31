@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_powers, with_elements
+from Rattle.rattleplayer.specs use read_bits
+from native.List use get_elem?-eq-get_or
+from Rattle.rattleplayer.crate.needs use bits-impl-Bits-a-take-loop-i-preserved-goal,
+    bits-impl-Bits-a-ue-returns-clause-bound-goal
+from Prim.Native.Nat use zero, suc, bit_and, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌
+from std.Path use refl, ap, sym, ◌∙◌, ◌≡◌
+from std.List use List
+from native.Bits use bit_and_step, bit_and-le_right, bit_and-two-pow-sub-one, two-pow-pos, two-pow-le-two-pow
+from native.List use get_or
+from native.Nat use pow-suc, div-div-eq-div-mul, mul_assoc
+
+pub ruleset default_tactic = (with_powers, with_elements)
+
+-- Extending a mask one bit to the right appends the low bit of x.
+mask_step : (x k : ℕ) →
+    bit_and x (2 ^ suc k - 1) ≡ bit_and (x / 2) (2 ^ k - 1) * 2 + bit_and x 1
+mask_step x k =
+    let low : bit_and x 1 ≡ x % 2 = bit_and-two-pow-sub-one 1 x in
+    grind_qf (bit_and_step x (2 ^ suc k - 1), pow-suc 2 k, two-pow-pos k)
+
+read_next : (xs : List ℕ) (p i : ℕ) →
+    read_bits xs p (i + 1) ≡
+    read_bits xs p i * 2 + bit_and (get_or xs ((p + i) / 8) 0 / 2 ^ (7 - (p + i) % 8)) 1
+read_next xs p i =
+    let e : i + 1 ≡ suc i = omega in rw e refl
+
+read_bound : (xs : List ℕ) (p i : ℕ) → read_bits xs p i < 2 ^ i
+read_bound xs p zero = omega
+read_bound xs p (suc i) =
+    let d = get_or xs ((p + i) / 8) 0 / 2 ^ (7 - (p + i) % 8) in
+    omega (read_bound xs p i, pow-suc 2 i, bit_and-le_right d 1)
+
+-- A read of k more bits entirely within one byte is the old prefix
+-- multiplied by 2^k plus the selected field. The spec itself is bitwise.
+expand_chunk : (xs : List ℕ) (p i k : ℕ) → (p + i) % 8 + k ≤ 8 →
+    read_bits xs p (i + k) ≡ read_bits xs p i * 2 ^ k +
+        bit_and (get_or xs ((p + i) / 8) 0 / 2 ^ (8 - (p + i) % 8 - k)) (2 ^ k - 1)
+expand_chunk xs p i zero h = grind_qf (bit_and-le_right (get_or xs ((p + i) / 8) 0 / 2 ^ (8 - (p + i) % 8)) 0)
+expand_chunk xs p i (suc k) h =
+    let x = get_or xs ((p + i) / 8) 0 in
+    let shift = 8 - (p + i) % 8 - suc k in
+    let d = x / 2 ^ shift in
+    let before : d / 2 ≡ x / 2 ^ (8 - (p + i) % 8 - k) =
+        div-div-eq-div-mul x (2 ^ shift) 2 ∙ ap (λ v. x / v) (sym (pow-suc 2 shift))
+        ∙ ap (λ a. x / 2 ^ a) (omega only h) in
+    grind_qf (read_next xs p (i + k), expand_chunk xs p i k omega, mask_step d k,
+              pow-suc 2 k, mul_assoc (read_bits xs p i) (2 ^ k) 2)
+
+-- Bridge the byte returned by slice indexing to the mathematical list.
+pub bits-impl-Bits-a-take-loop-i-preserved {𝓁} : bits-impl-Bits-a-take-loop-i-preserved-goal {𝓁}
+bits-impl-Bits-a-take-loop-i-preserved known =
+    let xs = known.args.self.old.«data».now in
+    let i = known.loop-i.i in
+    let p = known.args.self.old.pos in
+    let k = known.min-count.result in
+    let fits : (p + i) % 8 + k ≤ 8 = grind with_powers in
+    grind (with_powers, expand_chunk xs p i k fits, read_bound xs p (i + k),
+           get_elem?-eq-get_or xs 0 known.check_bound.ensures.value)
+
+pub bits-impl-Bits-a-ue-returns-clause-bound {𝓁} : bits-impl-Bits-a-ue-returns-clause-bound-goal {𝓁}
+bits-impl-Bits-a-ue-returns-clause-bound known =
+    let z = known.in_ok-zeros.field-0 in
+    let prefix = known.prefix-zeros.ensures.present z known.in_ok-zeros.is in
+    grind (with_powers, two-pow-le-two-pow z 31 prefix.0)

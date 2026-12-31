@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, cond, eqb, leb, ltb, min, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌/◌, ◌||◌
+
+abbrev pub valid : ℕ → ℕ → ℕ → Bool
+valid width height codec =
+    ltb 0 width && leb width 4096 && eqb (width % 2) 0 &&
+    ltb 0 height && leb height 2160 && eqb (height % 2) 0 &&
+    (eqb codec 5 || eqb codec 6 || eqb codec 7)
+
+abbrev pub bytes : ℕ → ℕ → ℕ → ℕ
+bytes width height codec =
+    cond (eqb codec 7) (width * height * 3) (width * height * 3 / 2)
+
+abbrev pub slots : ℕ → Bool → ℕ
+slots size reordered = cond reordered (min 18 (67108864 / size)) 1
+
+abbrev pub layout : ℕ → ℕ → ℕ → Bool → Option (ℕ × ℕ)
+layout width height codec reordered =
+    let size = bytes width height codec in
+    cond (valid width height codec) (Some (size, slots size reordered)) None

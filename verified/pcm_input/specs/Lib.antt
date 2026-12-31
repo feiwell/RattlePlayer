@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use
+    Bool, List, Some, cond, eqb, leb, pos, ℕ, ℤ, ◌&&◌, ◌||◌, ◌+◌, ◌*◌, ◌-ℤ◌, ◌*ℤ◌, ◌≡◌
+from Rattle.core.specs.Numbers.Int use signed
+from native.List use get_elem?, get_or
+
+abbrev pub valid : ℕ → ℕ → ℕ → ℕ → Bool
+valid width stride count bytes =
+  leb 1 width && leb width 4 && (eqb stride width || eqb stride (2 * width)) && eqb (count * stride) bytes
+
+abbrev pub sample : List ℕ → ℕ → ℕ → ℤ
+sample raw at width =
+  let a = get_or raw at 0 in
+  let b = get_or raw (at + 1) 0 in
+  let c = get_or raw (at + 2) 0 in
+  let d = get_or raw (at + 3) 0 in
+  let pcm16 = a + 256 * b in
+  let pcm24 = pcm16 + 65536 * c in
+  let pcm32 = pcm24 + 16777216 * d in
+  cond (eqb width 1) ((pos a -ℤ pos 128) *ℤ pos 16777216)
+    (cond (eqb width 2) (signed 16 pcm16 *ℤ pos 65536)
+      (cond (eqb width 3) (signed 24 pcm24 *ℤ pos 256) (signed 32 pcm32)))
+
+abbrev pub frame : List ℕ → ℕ → ℕ → List (ℤ × ℤ) → ℕ → Type 0
+frame raw width stride frames k =
+  let start = k * stride in
+  let right = cond (eqb stride width) start (start + width) in
+  get_elem? frames k ≡ Some (sample raw start width, sample raw right width)

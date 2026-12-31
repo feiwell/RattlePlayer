@@ -1,0 +1,97 @@
+#![targets("x86_64-linux")]
+
+#[total]
+fn clock(position: usize, frames: usize, rate: usize) -> bool
+    ensures exact { result ≡ specs.clock position frames rate }
+{
+    position <= frames && frames != 0 && frames <= 0xffffffff && rate != 0 && rate <= 96000
+}
+
+// Exactly one little-endian header for every valid playback state.
+#[total]
+pub fn status(position: usize, frames: usize, rate: usize, n: usize, volume: u8, paused: bool, muted: bool) -> Option<[u8; 16]>
+    ensures exact { result ≡ specs.status position frames rate n volume paused muted }
+    ensures size { (packet : List ℕ) → result ≡ Some packet → length packet ≡ 16 }
+    ensures inverse { (packet : List ℕ) → result ≡ Some packet → specs.decode packet ≡ (position, frames, rate, n, volume, paused, muted) }
+    ensures valid { (packet : List ℕ) → result ≡ Some packet → (position ≤ frames) × (0 < frames) × (frames < 2 ^ 32) × (0 < rate) × (rate ≤ 96000) × (n ≤ 3840) × (n % 4 ≡ 0) × (volume ≤ 100) }
+{
+    if !clock(position, frames, rate) || n > 3840 || n % 4 != 0 || volume > 100 {
+        return None;
+    }
+    let [p0, p1, p2, p3] = (position as u32).to_le_bytes();
+    let [f0, f1, f2, f3] = (frames as u32).to_le_bytes();
+    let [r0, r1, r2, r3] = (rate as u32).to_le_bytes();
+    let [n0, n1] = (n as u16).to_le_bytes();
+    let flags = paused as u8 + 2 * muted as u8;
+    Some([p0, p1, p2, p3, f0, f1, f2, f3, r0, r1, r2, r3, n0, n1, volume, flags])
+}
+
+// Forward seeks are intentionally unclamped. The track handles end-of-file.
+#[total]
+pub fn target(key: u8, position: usize, frames: usize, rate: usize) -> Option<usize>
+    ensures exact { result ≡ specs.target key position frames rate }
+    ensures bounds { (n : ℕ) → result ≡ Some n → n ≤ frames + 480000 }
+    ensures digit { (n : ℕ) → result ≡ Some n → 48 ≤ key → key ≤ 57 → n < frames }
+{
+    if !clock(position, frames, rate) { return None; }
+    if key == b'a' { return Some(position.saturating_sub(5 * rate)); }
+    if key == b'd' { return Some(position + 5 * rate); }
+    if key < b'0' || key > b'9' { return None; }
+    Some(frames * ((key - b'0') as usize) / 10)
+}
+
+// Parse the entire decimal track number. Arbitrary leading zeroes are fine.
+#[total]
+pub fn track_id(b: &[u8]) -> Option<usize>
+    ensures sound { (n : ℕ) → result ≡ Some n → specs.ascii b.now × (n ≡ specs.number 0 b.now) × (0 < n) × (n < 2 ^ 32) }
+    ensures complete { specs.ascii b.now → 0 < specs.number 0 b.now → specs.number 0 b.now < 2 ^ 32 → result ≡ Some (specs.number 0 b.now) }
+{
+    let mut id = 0usize;
+    for &digit in b {
+        if digit < b'0' || digit > b'9' { return None; }
+        id = 10 * id + (digit - b'0') as usize;
+        if id > 0xffffffff { return None; }
+    }
+    if id == 0 { return None; }
+    Some(id)
+}
+
+
+#[total]
+pub fn frame_header(command: u32, bytes: usize) -> Option<[u8; 8]>
+    ensures exact { result ≡ specs.frame_header command bytes }
+    ensures size { (packet : List ℕ) → result ≡ Some packet → length packet ≡ 8 }
+    ensures inverse { (packet : List ℕ) → result ≡ Some packet → (specs.word packet 0 ≡ command) × (specs.word packet 4 ≡ bytes) }
+{
+    if bytes == 0 || bytes > 32 * 1024 * 1024 { return None; }
+    let [c0, c1, c2, c3] = command.to_le_bytes();
+    let [n0, n1, n2, n3] = (bytes as u32).to_le_bytes();
+    Some([c0, c1, c2, c3, n0, n1, n2, n3])
+}
+
+// Extended frame metadata. Display geometry has already been resolved.
+// Reject values that do not fit the protocol rather than truncating them.
+#[total]
+pub fn presentation(color: [u8; 4], ratio: (usize, usize), crop: [usize; 4]) -> Option<[u8; 36]>
+    ensures exact { result ≡ specs.presentation color ratio crop }
+    ensures size { (packet : List ℕ) → result ≡ Some packet → length packet ≡ 36 }
+    ensures inverse { (packet : List ℕ) → result ≡ Some packet → specs.metadata packet ≡ (color, ratio, crop) }
+{
+    let [full, primaries, transfer, matrix] = color;
+    let [left, top, right, bottom] = crop;
+    if full > 1 || ratio.0 == 0 || ratio.0 > 4096 * 0xffffffff
+        || ratio.1 == 0 || ratio.1 > 2160 * 0xffffffff
+        || left > 0xffffffff || top > 0xffffffff || right > 0xffffffff || bottom > 0xffffffff {
+        return None;
+    }
+    let [x0, x1, x2, x3, x4, x5, x6, x7] = (ratio.0 as u64).to_le_bytes();
+    let [y0, y1, y2, y3, y4, y5, y6, y7] = (ratio.1 as u64).to_le_bytes();
+    let [l0, l1, l2, l3] = (left as u32).to_le_bytes();
+    let [t0, t1, t2, t3] = (top as u32).to_le_bytes();
+    let [r0, r1, r2, r3] = (right as u32).to_le_bytes();
+    let [b0, b1, b2, b3] = (bottom as u32).to_le_bytes();
+    Some([full, primaries, transfer, matrix,
+          x0, x1, x2, x3, x4, x5, x6, x7,
+          y0, y1, y2, y3, y4, y5, y6, y7,
+          l0, l1, l2, l3, t0, t1, t2, t3, r0, r1, r2, r3, b0, b1, b2, b3])
+}

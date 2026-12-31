@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, leb, length, ℕ, ◌+◌, ◌&&◌, ◌||◌, ◌∷◌
+from Rattle.core.specs.Numbers.Bits use of_big_endian
+from native.List use get_or
+
+abbrev pub size : List ℕ → ℕ → ℕ → ℕ
+size xs pos width =
+  let a = get_or xs pos 0 in
+  let b = get_or xs (pos + 1) 0 in
+  let c = get_or xs (pos + 2) 0 in
+  let d = get_or xs (pos + 3) 0 in
+  cond (eqb width 1) a (cond (eqb width 2) (of_big_endian [ a, b ]) (of_big_endian [ a, b, c, d ]))
+
+abbrev pub next : List ℕ → ℕ → ℕ → Bool → Option (ℕ × ℕ)
+next xs pos width hevc =
+  let valid = eqb width 1 || eqb width 2 || eqb width 4 in
+  let start = pos + width in
+  let n = size xs pos width in
+  cond (valid && leb (cond hevc 2 1) n && leb (start + n) (length xs))
+       (Some (start, start + n)) None

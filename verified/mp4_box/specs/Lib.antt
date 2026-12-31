@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], cond, eqb, leb, length, ℕ, ◌+◌, ◌*◌, ◌&&◌, ◌∷◌
+from Rattle.core.specs.Numbers.Bits use of_big_endian
+from native.List use get_or
+
+abbrev pub size32 : List ℕ → ℕ
+size32 xs = of_big_endian [ get_or xs 0 0, get_or xs 1 0, get_or xs 2 0, get_or xs 3 0 ]
+
+abbrev pub size64 : List ℕ → ℕ
+size64 xs = of_big_endian [
+    get_or xs 8 0, get_or xs 9 0, get_or xs 10 0, get_or xs 11 0,
+    get_or xs 12 0, get_or xs 13 0, get_or xs 14 0, get_or xs 15 0 ]
+
+abbrev pub extent : List ℕ → ℕ → Option (ℕ × ℕ)
+extent xs remaining =
+  let extended = eqb (size32 xs) 1 in
+  let h = cond extended 16 8 in
+  let n = cond extended (size64 xs) (cond (eqb (size32 xs) 0) remaining (size32 xs)) in
+  cond (leb h (length xs) && leb h n && leb n remaining) (Some (h, n)) None
+
+abbrev pub second32 : List ℕ → ℕ
+second32 xs = of_big_endian [ get_or xs 4 0, get_or xs 5 0, get_or xs 6 0, get_or xs 7 0 ]
+
+abbrev pub table : List ℕ → ℕ → Option ℕ
+table xs stride =
+  let rows = second32 xs in
+  cond (eqb (size32 xs) 0 && leb 1 stride && leb 1 rows && leb rows 500000
+        && eqb (8 + rows * stride) (length xs)) (Some rows) None
+
+abbrev pub pasp : List ℕ → ℕ → ℕ → Option (ℕ × ℕ)
+pasp xs width height =
+  cond (eqb (length xs) 8 && leb 1 width && leb width 4096 && leb 1 height && leb height 2160
+        && leb 1 (size32 xs) && leb 1 (second32 xs))
+       (Some (width * size32 xs, height * second32 xs)) None

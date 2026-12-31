@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use Bool, not, true, ◌&&◌, List, None, Option, Some, cond, eqb, ltb, ℕ, [], ◌∷◌
+from native.List use get_or, set
+
+-- RFC 9559 §5.1.4.1.28.25. The outer option rejects invalid encodings.
+-- 0 is unspecified and 3 delegates to the transfer and matrix defaults.
+abbrev pub range : ℕ → Option (Option ℕ)
+range value =
+  cond (ltb value 4)
+    (Some (cond (eqb value 1) (Some 0) (cond (eqb value 2) (Some 1) None)))
+    None
+
+abbrev pub fallback : Option ℕ → ℕ → ℕ
+fallback o d = elim o [ Some x ↦ x | None ↦ d ]
+
+-- An explicit range of zero takes priority. Code 2 in a colour description
+-- does not: it requests fallback for its field alone.
+abbrev pub code : Option ℕ → Option ℕ → ℕ
+code s c = elim s [ Some x ↦ cond (eqb x 2) (fallback c 2) x | None ↦ fallback c 2 ]
+
+abbrev pub resolve : List (Option ℕ) → List (Option ℕ) → List ℕ
+resolve s c =
+  [ fallback (get_or s 0 None) (fallback (get_or c 0 None) 0),
+    code (get_or s 1 None) (get_or c 1 None),
+    code (get_or s 2 None) (get_or c 2 None),
+    code (get_or s 3 None) (get_or c 3 None) ]
+
+abbrev pub slot : ℕ → Option ℕ
+slot id =
+  cond (eqb id 21945) (Some 0)
+    (cond (eqb id 21947) (Some 1)
+      (cond (eqb id 21946) (Some 2) (cond (eqb id 21937) (Some 3) None)))
+
+abbrev pub Colour : Type 0
+Colour = List (Option ℕ) × List Bool
+
+-- Require a nonempty integer representable by one byte for H.273 codes.
+abbrev pub field : ℕ → Option ℕ → Option (Option ℕ)
+field slot raw =
+  cond (eqb slot 0) (range (fallback raw 0))
+    (elim raw [ Some v ↦ cond (ltb v 256) (Some (Some v)) None | None ↦ None ])
+
+abbrev pub add : Colour → ℕ → Option ℕ → Option Colour
+add state i raw =
+  cond (ltb i 4 && not (get_or state.1 i true))
+    (elim (field i raw)
+        [ Some x ↦ Some (set state.0 i x, set state.1 i true) | None ↦ None ])
+    None

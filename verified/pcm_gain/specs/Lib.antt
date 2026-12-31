@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use List, [], ◌∷◌, ◌%◌, ◌≡◌
+from Rattle.core.specs.Numbers.Int use signed, unsigned
+from Rattle.core.specs.Numbers.Bits use little_endian, of_little_endian
+from native.List use get_or, get_elem?
+from RattleGenerated.Prelude use cond, min, pos, ℕ, ℤ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use ltb_ℤ, magnitude, negative
+
+abbrev pub scaled : ℤ → ℕ → ℤ
+scaled sample percent =
+    let rounded = (magnitude sample * min percent 100 + 50) / 100 in
+    cond (ltb_ℤ sample (pos 0)) (negative rounded) (pos rounded)
+
+-- A half-unit error is allowed only toward the larger magnitude.
+abbrev pub nearest : ℤ → ℕ → ℤ → Type 0
+nearest sample percent result =
+    let target = magnitude sample * min percent 100 in
+    let actual = magnitude result * 100 in
+    (target < actual + 50) × (actual ≤ target + 50)
+
+abbrev pub unchanged : List ℕ → List ℕ → ℕ → Type 0
+unchanged old new j = get_elem? new j ≡ get_elem? old j
+
+abbrev pub encoded : List ℕ → ℕ → ℕ → List ℕ
+encoded old k percent =
+    let sample = signed 16 (of_little_endian [ get_or old (2 * k) 0, get_or old (2 * k + 1) 0 ]) in
+    little_endian 2 (unsigned 16 (scaled sample percent))
+
+abbrev pub applied : List ℕ → List ℕ → ℕ → ℕ → Type 0
+applied old new k percent =
+    (get_elem? new (2 * k) ≡ get_elem? (encoded old k percent) 0)
+    × (get_elem? new (2 * k + 1) ≡ get_elem? (encoded old k percent) 1)

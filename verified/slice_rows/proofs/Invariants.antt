@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use length, ◌-◌, ◌≤◌
+from Rattle.slice_rows.specs use checked, intervals, row_at, steps
+from Rattle.slice_rows.crate.given use picture-given
+
+abbrev pub picture {𝓁} : picture-given {𝓁, _}
+picture = record {
+    loop-i = λ now.
+        (now.i ≤ length now.plan.now) ×
+        checked now.width now.height now.log2 now.wpp now.plan.now now.i ×
+        steps (row_at now.plan.now now.cols now.rows) now.i ×
+        intervals now.width now.height now.log2 now.wpp now.plan.now now.i;
+    loop-i-measure = λ now. length now.plan - now.i;
+}

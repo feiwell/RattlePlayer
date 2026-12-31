@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use cond, min, pos, ℤ, ◌*◌, ◌+◌, ◌+ℤ◌, ◌-ℤ◌, ◌<◌, ◌^◌, ◌≤◌, ◌≤ℤ◌
+from RattleIntegers.Integer use ltb_ℤ, magnitude, negative, ◌/ℤ◌
+
+-- Original signed, truncating division on mathematical integers.
+abbrev pub saturated : ℤ → ℤ
+saturated value =
+    let half = pos (2 ^ 39) in
+    let biased = cond (ltb_ℤ value (pos 0)) (value -ℤ half) (value +ℤ half) in
+    let q = biased /ℤ pos (2 ^ 40) in
+    cond (ltb_ℤ q (negative 32768)) (negative 32768)
+        (cond (ltb_ℤ (pos 32767) q) (pos 32767) q)
+
+-- In accumulator units, the nearest representable magnitude can miss the
+-- clipped target by half a step only in the direction away from zero.
+abbrev pub nearest : ℤ → ℤ → Type 0
+nearest value result =
+    let below = ltb_ℤ value (pos 0) in
+    let limit = cond below 32768 32767 in
+    let target = min (magnitude value) (limit * 2 ^ 40) in
+    let actual = magnitude result * 2 ^ 40 in
+    (cond below (result ≤ℤ pos 0) (pos 0 ≤ℤ result))
+        × (target < actual + 2 ^ 39) × (actual ≤ target + 2 ^ 39)

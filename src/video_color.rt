@@ -1,0 +1,70 @@
+use crate::bits::Bits;
+
+// Full range, primaries, transfer characteristics, matrix coefficients.
+// Absent range and explicit limited range must remain distinguishable.
+pub type Fields = [Option<u8>; 4];
+// Return the raw SAR indicator and its optional extended representation.
+pub type Aspect = (usize, usize, usize);
+pub type Prefix = (Fields, Aspect);
+
+#[total]
+fn aspect(b: &mut Bits<'_>) -> Option<Aspect>
+    ensures source { b.new.«data».now ≡ b.old.«data».now }
+    ensures success { specs.aspect_width b.old.«data».now b.old.pos ≤ specs.remaining b.old.«data».now b.old.pos → result ≡ Some (specs.aspect b.old.«data».now b.old.pos) × b.new.pos ≡ b.old.pos + specs.aspect_width b.old.«data».now b.old.pos }
+    ensures failure { specs.remaining b.old.«data».now b.old.pos < specs.aspect_width b.old.«data».now b.old.pos → result ≡ None }
+{
+    if !b.bit()? { return Some((0, 0, 0)); }
+    let idc = b.take(8)?;
+    if idc != 255 { return Some((idc, 0, 0)); }
+    Some((idc, b.take(16)?, b.take(16)?))
+}
+
+#[total]
+fn overscan(b: &mut Bits<'_>) -> Option<()>
+    ensures source { b.new.«data».now ≡ b.old.«data».now }
+    ensures success { specs.overscan_width b.old.«data».now b.old.pos ≤ specs.remaining b.old.«data».now b.old.pos → result ≡ Some tt × b.new.pos ≡ b.old.pos + specs.overscan_width b.old.«data».now b.old.pos }
+    ensures failure { specs.remaining b.old.«data».now b.old.pos < specs.overscan_width b.old.«data».now b.old.pos → result ≡ None }
+{
+    if b.bit()? { b.bit()?; }
+    Some(())
+}
+
+#[total]
+fn byte(b: &mut Bits<'_>) -> Option<u8>
+    ensures source { b.new.«data».now ≡ b.old.«data».now }
+    ensures success { 8 ≤ specs.remaining b.old.«data».now b.old.pos → result ≡ Some (specs.read_bits b.old.«data».now b.old.pos 8) × b.new.pos ≡ b.old.pos + 8 }
+    ensures failure { specs.remaining b.old.«data».now b.old.pos < 8 → result ≡ None }
+{
+    Some(b.take(8)? as u8)
+}
+
+#[total]
+fn signal(b: &mut Bits<'_>) -> Option<Fields>
+    ensures source { b.new.«data».now ≡ b.old.«data».now }
+    ensures success { specs.signal_width b.old.«data».now b.old.pos ≤ specs.remaining b.old.«data».now b.old.pos → result ≡ Some (specs.signal_fields b.old.«data».now b.old.pos) × b.new.pos ≡ b.old.pos + specs.signal_width b.old.«data».now b.old.pos }
+    ensures failure { specs.remaining b.old.«data».now b.old.pos < specs.signal_width b.old.«data».now b.old.pos → result ≡ None }
+{
+    if !b.bit()? { return Some([None, None, None, None]); }
+    b.take(3)?; // video_format
+    let full = Some(b.bit()? as u8);
+    if !b.bit()? { return Some([full, None, None, None]); }
+    let p = byte(b)?;
+    let t = byte(b)?;
+    let m = byte(b)?;
+    Some([full, Some(p), Some(t), Some(m)])
+}
+
+#[total]
+pub fn vui_prefix(b: &mut Bits<'_>) -> Option<Prefix>
+    ensures source { b.new.«data».now ≡ b.old.«data».now }
+    ensures success { specs.vui_width b.old.«data».now b.old.pos ≤ specs.remaining b.old.«data».now b.old.pos → result ≡ Some (specs.vui_fields b.old.«data».now b.old.pos, specs.aspect b.old.«data».now b.old.pos) × b.new.pos ≡ b.old.pos + specs.vui_width b.old.«data».now b.old.pos }
+    ensures failure { specs.remaining b.old.«data».now b.old.pos < specs.vui_width b.old.«data».now b.old.pos → result ≡ None × b.new.pos ≡ b.old.pos }
+{
+    // Commit only after the whole shared prefix was available.
+    let mut cursor = Bits { data: b.data, pos: b.pos };
+    let sar = aspect(&mut cursor)?;
+    overscan(&mut cursor)?;
+    let fields = signal(&mut cursor)?;
+    b.pos = cursor.pos;
+    Some((fields, sar))
+}

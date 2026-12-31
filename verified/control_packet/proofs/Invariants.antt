@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ◌<◌, ◌^◌, ◌≡◌, ◌↔◌
+from Rattle.control_packet.crate.given use track_id-given
+from Rattle.control_packet.specs use ascii, number
+
+abbrev pub track_id {𝓁} : track_id-given {𝓁, _}
+track_id = record {
+  loop-digit = λ now.
+    (now.id < 2 ^ 32) ×
+    (ascii now.b.now ↔ ascii now.digit-iterator) ×
+    (number 0 now.b.now ≡ number now.id now.digit-iterator);
+}

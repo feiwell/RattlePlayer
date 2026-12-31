@@ -1,0 +1,16 @@
+#[total]
+pub fn layout(width: usize, height: usize, codec: usize, reordered: bool) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.layout width height codec reordered }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (0 < p.0) × (1 ≤ p.1) × (p.1 ≤ 18) × (p.0 * p.1 ≤ 67108864) }
+{
+    if width == 0 || width > 4096 || width % 2 != 0
+        || height == 0 || height > 2160 || height % 2 != 0
+        || (codec != 5 && codec != 6 && codec != 7)
+    {
+        return None;
+    }
+    let triple = width * height * 3;
+    let bytes = if codec == 7 { triple } else { triple / 2 };
+    let slots = if reordered { (64 * 1024 * 1024 / bytes).min(18) } else { 1 };
+    Some((bytes, slots))
+}

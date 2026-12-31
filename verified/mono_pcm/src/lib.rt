@@ -1,0 +1,27 @@
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn expand(buf: &mut [u8], bytes: usize) -> bool
+    ensures accepted { result ≡ (eqb (bytes % 2) 0 && leb (2 * bytes) (length buf.old)) }
+    ensures rejected { result ≡ false → buf.new ≡ buf.old }
+    ensures size { length buf.new ≡ length buf.old }
+    ensures stereo { result ≡ true → (f : ℕ) → f < bytes / 2 → specs.frame buf.old buf.new f }
+    ensures tail { (j : ℕ) → 2 * bytes ≤ j → specs.unchanged buf.old buf.new j }
+{
+    if bytes % 2 != 0 { return false; }
+    if bytes > buf.len() / 2 { return false; }
+
+    // Read both bytes before writing: frame zero overlaps its own source.
+    let mut i = bytes / 2;
+    while i > 0 {
+        i -= 1;
+        let lo = buf[2 * i];
+        let hi = buf[2 * i + 1];
+        let out = 4 * i;
+        buf[out] = lo;
+        buf[out + 1] = hi;
+        buf[out + 2] = lo;
+        buf[out + 3] = hi;
+    }
+    true
+}

@@ -1,0 +1,19 @@
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use
+    List, pos, ℕ, ℤ, ◌*◌, ◌+◌, ◌*ℤ◌, ◌+ℤ◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleIntegers.Integer use magnitude
+from native.List use get_or
+
+abbrev pub allowed : List ℤ → ℕ → Type 0
+allowed taps n = (i : ℕ) → i < n → magnitude (get_or taps i (pos 0)) ≤ 2 ^ 25
+
+abbrev pub bounded : ℤ → ℕ → Type 0
+bounded acc n = magnitude acc ≤ n * 2 ^ 56
+
+abbrev pub sums : List (ℤ × ℤ) → ℕ → List ℤ → ℕ → ℤ × ℤ
+sums xs base taps zero = (pos 0, pos 0)
+sums xs base taps (suc n) =
+    let prev = sums xs base taps n in
+    let x = get_or xs (base + n) (pos 0, pos 0) in
+    let c = get_or taps n (pos 0) in
+    (prev.0 +ℤ x.0 *ℤ c, prev.1 +ℤ x.1 *ℤ c)

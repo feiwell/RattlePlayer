@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.mono_pcm.crate.given use expand-given
+from Rattle.mono_pcm.specs use frame, unchanged
+from RattleGenerated.Prelude use length, ℕ, ◌%◌, ◌*◌, ◌/◌, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub expand {𝓁} : expand-given {𝓁, _}
+expand = record {
+  loop-i = λ now.
+    let old = now.args.buf.old in
+    let cur = now.buf.old in
+    (now.bytes % 2 ≡ 0) × (2 * now.bytes ≤ length old)
+    × (now.i ≤ now.bytes / 2) × (length cur ≡ length old)
+    × ((j : ℕ) → j < 2 * now.i → unchanged old cur j)
+    × ((j : ℕ) → 2 * now.bytes ≤ j → unchanged old cur j)
+    × ((f : ℕ) → now.i ≤ f → f < now.bytes / 2 → frame old cur f);
+  loop-i-measure = λ now. now.i;
+}

@@ -1,0 +1,5 @@
+vendor/
+bazel-*
+/build/
+*.pcm
+__pycache__/

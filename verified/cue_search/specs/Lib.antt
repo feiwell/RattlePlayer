@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+
+-- Every use of at in the contracts is guarded by an index bound.
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+-- Search also works for repeated values.
+abbrev pub sorted : List ℕ → Type 0
+sorted xs = (i j : ℕ) → i ≤ j → j < length xs → at xs i ≤ at xs j
+
+-- Sync points additionally require strict increase and a zero origin.
+abbrev pub prefix : List ℕ → ℕ → ℕ → Type 0
+prefix xs limit n =
+  ((j : ℕ) → j < n → at xs j < limit) ×
+  ((i j : ℕ) → i < j → j < n → at xs i < at xs j)
+
+abbrev pub ordered : List ℕ → ℕ → Type 0
+ordered xs limit =
+  (0 < length xs) × (at xs 0 ≡ 0) × prefix xs limit (length xs)

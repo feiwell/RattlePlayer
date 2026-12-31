@@ -1,0 +1,60 @@
+#![targets("x86_64-linux")]
+
+ghost { from RattleIntegers.Integer use modulo };
+
+#[total]
+pub fn order(previous: Option<i32>, lsb: usize, bits: usize, kind: usize) -> Option<i32>
+    ensures exact { result ≡ specs.order previous lsb bits kind }
+    ensures distance { (a p : ℤ) → previous ≡ Some a → specs.idr kind ≡ false → result ≡ Some p → (a -ℤ pos ((2 ^ bits) / 2) <ℤ p) × (p ≤ℤ a +ℤ pos ((2 ^ bits) / 2)) }
+    ensures low { (p : ℤ) → specs.idr kind ≡ false → result ≡ Some p → modulo p (2 ^ bits) ≡ lsb }
+    ensures bounds { (p : ℤ) → result ≡ Some p → (pos 0 -ℤ pos 1000000000 ≤ℤ p) × (p ≤ℤ pos 1000000000) }
+{
+    if bits < 4 || bits > 16 { return None; }
+    let modulus = 1usize << bits;
+    if lsb >= modulus { return None; }
+    if kind == 19 || kind == 20 { return Some(0); }
+    let prev = match previous {
+        Some(v) => v as i64,
+        None => return if kind == 21 { Some(lsb as i32) } else { None },
+    };
+    let period = modulus as i64;
+    let low = prev.rem_euclid(period);
+    let delta = lsb as i64 - low;
+    let adjust = if delta <= -(period/2) { period } else if delta > period/2 { -period } else { 0 };
+    let poc = prev + delta + adjust;
+    if poc < -1_000_000_000 || poc > 1_000_000_000 { return None; }
+    Some(poc as i32)
+}
+
+// Estimated storage per uncropped picture includes three YUV bytes per
+// luma sample plus one byte for motion metadata. Excludes display copies.
+#[total]
+pub fn fits(kept: usize, capacity: usize, width: usize, height: usize) -> bool
+    ensures exact { result ≡ specs.fits kept capacity width height }
+    ensures count { result ≡ true → (kept + 1 ≤ capacity) × (capacity ≤ 16) }
+    ensures budget { result ≡ true → (kept + 1) * width * height * 4 ≤ 268435456 }
+{
+    if capacity > 16 || kept >= capacity || width == 0 || width > 4096 || height == 0 || height > 2160 {
+        return false;
+    }
+    (kept + 1) * width * height * 4 <= 256 * 1024 * 1024
+}
+
+// Build the temporary short-term list before any DPB compaction.
+// Both regular cycling and explicitly remapped indices use the same two sets.
+#[total]
+pub fn reference(list: usize, first: &[usize], second: &[usize], rank: usize, remap: Option<usize>) -> Option<usize>
+    ensures exact { result ≡ specs.reference list first.now second.now rank remap }
+    ensures selected { (slot : ℕ) → result ≡ Some slot → specs.member slot first.now second.now }
+{
+    if list > 1 || first.len() > 8 || second.len() > 8 { return None; }
+    let n = first.len() + second.len();
+    if n == 0 || n > 8 { return None; }
+    let k = remap.unwrap_or(rank % n);
+    if k >= n { return None; }
+    if list == 0 {
+        if k < first.len() { Some(first[k]) } else { Some(second[k - first.len()]) }
+    } else {
+        if k < second.len() { Some(second[k]) } else { Some(first[k - second.len()]) }
+    }
+}

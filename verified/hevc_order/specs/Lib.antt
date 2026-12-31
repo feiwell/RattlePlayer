@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use List, length, ◌%◌, ◌≡◌, ◌⊎◌, ◌<◌
+from native.List use get_elem?
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, cond, eqb, leb, ltb, pos, ℕ, ℤ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌&&◌,
+    ◌||◌, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌, ◌<ℤ◌
+from RattleIntegers.Integer use modulo, ltb_ℤ, negative
+
+abbrev pub idr : ℕ → Bool
+idr kind = eqb kind 19 || eqb kind 20
+
+-- H.265 §8.3.1. The two threshold comparisons differ at exactly half
+-- a cycle. In a tie, pick the picture after the previous temporal anchor.
+abbrev pub reconstruct : ℤ → ℕ → ℕ → ℤ
+reconstruct prev lsb period =
+    let low = modulo prev period in
+    let high = prev -ℤ pos low in
+    let half = period / 2 in
+    let wrap = cond (leb (lsb + half) low) (pos period)
+                 (cond (ltb (low + half) lsb) (negative period) (pos 0)) in
+    high +ℤ wrap +ℤ pos lsb
+
+abbrev pub bounded : ℤ → Option ℤ
+bounded z =
+    cond (ltb_ℤ z (negative 1000000000) || ltb_ℤ (pos 1000000000) z) None (Some z)
+
+abbrev pub order : Option ℤ → ℕ → ℕ → ℕ → Option ℤ
+order previous lsb bits kind =
+    cond (leb 4 bits && leb bits 16 && ltb lsb (2 ^ bits))
+        (cond (idr kind) (Some (pos 0))
+            (elim previous [
+              | None ↦ cond (eqb kind 21) (Some (pos lsb)) None
+              | Some prev ↦ bounded (reconstruct prev lsb (2 ^ bits))
+            ]))
+        None
+
+abbrev pub fits : ℕ → ℕ → ℕ → ℕ → Bool
+fits kept capacity w h =
+    ltb kept capacity && leb capacity 16 && ltb 0 w && leb w 4096 && ltb 0 h && leb h 2160 &&
+    leb ((kept + 1) * w * h * 4) 268435456
+
+abbrev pub nth : List ℕ → List ℕ → ℕ → Option ℕ
+nth xs ys k =
+    cond (ltb k (length xs)) (get_elem? xs k) (get_elem? ys (k - length xs))
+
+abbrev pub reference : ℕ → List ℕ → List ℕ → ℕ → Option ℕ → Option ℕ
+reference list past future rank remap =
+    let n = length past + length future in
+    let k : ℕ = elim remap [ None ↦ rank % n | Some j ↦ j ] in
+    cond (leb list 1 && ltb 0 n && leb n 8 && ltb k n)
+      (cond (eqb list 0) (nth past future k) (nth future past k)) None
+
+abbrev pub member : ℕ → List ℕ → List ℕ → Type 0
+member slot past future =
+    ((i : ℕ) × (i < length past) × (get_elem? past i ≡ Some slot))
+    ⊎ ((i : ℕ) × (i < length future) × (get_elem? future i ≡ Some slot))

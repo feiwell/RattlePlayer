@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.pcm_gain.crate.given use apply-given
+from Rattle.pcm_gain.specs use unchanged, applied
+from RattleGenerated.Prelude use length, ℕ, ◌%◌, ◌*◌, ◌/◌, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub apply {𝓁} : apply-given {𝓁, _}
+apply = record {
+  loop-i = λ now.
+    let old = now.args.buf.old in
+    let cur = now.buf.old in
+    (length old % 2 ≡ 0) × (now.i ≤ length old / 2) × (length cur ≡ length old)
+    × ((j : ℕ) → j < 2 * now.i → unchanged old cur j)
+    × ((k : ℕ) → now.i ≤ k → k < length old / 2 → applied old cur k now.percent);
+  loop-i-measure = λ now. now.i;
+}

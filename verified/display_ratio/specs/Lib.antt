@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], ◌∷◌, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌-◌
+from native.List use get_or
+
+-- H.264 and H.265 Annex E. Ignore extended fields except with idc 255.
+abbrev pub ratios : List (ℕ × ℕ)
+ratios = [
+    (1, 1), (1, 1), (12, 11), (10, 11), (16, 11), (40, 33),
+    (24, 11), (20, 11), (32, 11), (80, 33), (18, 11), (15, 11),
+    (64, 33), (160, 99), (4, 3), (3, 2), (2, 1)
+]
+
+abbrev pub sar : ℕ → ℕ → ℕ → ℕ × ℕ
+sar idc x y =
+    let ext = eqb idc 255 && ltb 0 x && leb x 65535 && ltb 0 y && leb y 65535 in
+    cond ext (x, y) (get_or ratios idc (1, 1))
+
+abbrev pub horizontal : List ℕ → ℕ
+horizontal crop = get_or crop 0 0 + get_or crop 2 0
+
+abbrev pub vertical : List ℕ → ℕ
+vertical crop = get_or crop 1 0 + get_or crop 3 0
+
+abbrev pub visible : ℕ → ℕ → List ℕ → Bool
+visible w h crop =
+    leb w 4096 && leb h 2160 && ltb (horizontal crop) w && ltb (vertical crop) h
+
+abbrev pub fits : ℕ → ℕ → Bool
+fits a b = ltb 0 a && leb a (4096 * 4294967295) && ltb 0 b && leb b (2160 * 4294967295)
+
+abbrev pub resolve : ℕ → ℕ → List ℕ → Option (ℕ × ℕ) → ℕ → ℕ → ℕ → Option (ℕ × ℕ)
+resolve w h crop display idc x y =
+    let ratio = sar idc x y in
+    let fallback : ℕ × ℕ = ((w - horizontal crop) * ratio.0, (h - vertical crop) * ratio.1) in
+    cond (visible w h crop)
+         (elim display [
+           | Some d ↦ cond (fits d.0 d.1) (Some d) None
+           | None ↦ Some fallback
+         ]) None

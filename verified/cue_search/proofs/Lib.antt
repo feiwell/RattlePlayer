@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
+
+from Rattle.cue_search.crate.needs use ordered-returns-then-xs-xs-clause-complete-goal
+from Prim.Native.Nat use ◌-◌
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+-- If the full list satisfies the specification, neither the current limit
+-- check nor the comparison with the immediately preceding cue can fail.
+pub ordered-returns-then-xs-xs-clause-complete {𝓁} : ordered-returns-then-xs-xs-clause-complete-goal {𝓁}
+ordered-returns-then-xs-xs-clause-complete known valid =
+    let i = known.loop-i.i in
+    let this = valid.2.0 i (grind with_elements) in
+    let prev = valid.2.1 (i - 1) i (grind with_elements) (grind with_elements) in
+    grind with_elements

@@ -1,0 +1,32 @@
+#![targets("x86_64-linux")]
+
+#[total]
+fn numeric(data: &[u8], nclx: bool) -> Option<[Option<u8>; 4]>
+    ensures { result ≡ specs.numeric data.now nclx }
+{
+    let full;
+    if nclx {
+        if data.len() != 11 { return None; }
+        if data[10] % 128 != 0 { return None; }
+        full = Some(data[10] / 128);
+    } else {
+        if data.len() != 10 { return None; }
+        full = None;
+    }
+    if data[4] != 0 || data[6] != 0 || data[8] != 0 { return None; }
+    Some([full, Some(data[5]), Some(data[7]), Some(data[9])])
+}
+
+// Read the whole colr payload, excluding the box header. Unknown types such
+// as ICC profiles contain no range or colour codes for the frame protocol.
+#[total]
+pub fn parse(data: &[u8]) -> Option<[Option<u8>; 4]>
+    ensures { result ≡ specs.parse data.now }
+{
+    if data.len() < 4 { return None; }
+    if data[0] == b'n' && data[1] == b'c' && data[2] == b'l' {
+        if data[3] == b'x' { return numeric(data, true); }
+        if data[3] == b'c' { return numeric(data, false); }
+    }
+    Some([None, None, None, None])
+}

@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, cond, eqb, leb, ltb, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+
+-- Preserve the 96 kHz headroom limit even at lower playback rates.
+abbrev pub frames : ℕ → ℕ → ℕ → Option ℕ
+frames duration scale rate =
+    let n = (duration * rate + scale - 1) / scale in
+    cond (ltb 0 duration && ltb (duration * 96000 + scale) (2 ^ 64)
+          && ltb 0 scale && ltb scale (2 ^ 32) && ltb 0 rate && leb rate 96000
+          && ltb 0 n && ltb n (2 ^ 32)) (Some n) None
+
+abbrev pub span : ℕ → ℕ → ℕ → Bool
+span offset size file = ltb 0 size && leb (offset + size) file
+
+abbrev pub picture : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+picture offset size file pts minimum duration =
+    span offset size file && leb size 33554432 && leb minimum pts && ltb pts duration
+
+-- Plain PCM chunks can exceed the compressed input buffer. The decoder
+-- reads the selected subspan of whole signed 16-bit interleaved frames.
+abbrev pub audio : ℕ → ℕ → ℕ → ℕ → Bool → Bool
+audio offset size file channels coded =
+    span offset size file && ltb 0 channels &&
+    cond coded (leb channels 6 && leb size 8192)
+        (leb channels 2 && eqb (size % (channels * 2)) 0)
+
+abbrev pub unit : Bool → ℕ
+unit ac3 = cond ac3 1536 1024
+
+abbrev pub compressed : ℕ → ℕ → ℕ → Bool → Bool
+compressed count priming audible ac3 =
+    leb count 500000 && ltb 0 audible && leb (priming + audible) (count * unit ac3)

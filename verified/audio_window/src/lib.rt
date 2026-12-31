@@ -1,0 +1,86 @@
+#![targets("x86_64-linux")]
+
+pub const LEFT: usize = 31;
+pub const RIGHT: usize = 32;
+pub const OVERLAP: usize = LEFT + RIGHT;
+pub const MAX_INPUT: usize = 1920 + OVERLAP;
+pub const MAX_OUTPUT: usize = 960;
+
+// Seek to an exact source phase. The end sentinel need not be aligned.
+#[total]
+pub fn seek(frames: usize, target: usize, quantum: usize, rate: usize) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.seek frames target quantum rate }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (p.1 ≤ p.0) × (p.0 ≤ frames) × (p.0 ≤ target) × (p.0 - p.1 ≤ 31) }
+    ensures start { (p : ℕ × ℕ) → result ≡ Some p → p.1 ≡ specs.first frames p.0 rate false }
+    ensures phase { (p : ℕ × ℕ) → result ≡ Some p → target < frames → (p.0 % quantum ≡ 0) × (target < p.0 + quantum) }
+{
+    if rate == 0 || rate > 96000 || quantum == 0 { return None; }
+    let position = if target >= frames { frames } else { target / quantum * quantum };
+    let start = if rate == 48000 { position } else { position.saturating_sub(LEFT) };
+    Some((position, start))
+}
+
+// At most 20 ms at the input rate. A final partial block rounds up.
+#[total]
+pub fn output_frames(count: usize, rate: usize) -> Option<usize>
+    ensures exact { result ≡ specs.output_frames count rate }
+    ensures bounds { (m : ℕ) → result ≡ Some m → (0 < m) × (m ≤ 960) × (m * 4 ≤ 3840) }
+    ensures direct { (m : ℕ) → result ≡ Some m → rate ≡ 48000 → m ≡ count }
+    ensures ceiling { (m : ℕ) → result ≡ Some m → ((m - 1) * rate < count * 48000) × (count * 48000 ≤ m * rate) }
+    ensures base { (m j : ℕ) → result ≡ Some m → j < m → (j * rate / 48000 < count) × (j * rate / 48000 + 63 < 1983) }
+{
+    if rate == 0 || rate > 96000 || count == 0 || count > rate / 50 { return None; }
+    Some((count * 48000 + rate - 1) / rate)
+}
+
+// Returns (source frames consumed, first unfilled index, exclusive read limit).
+#[total]
+pub fn window(frames: usize, position: usize, block: usize, rate: usize, cached: bool) -> Option<(usize, usize, usize)>
+    ensures exact { result ≡ specs.window frames position block rate cached }
+    ensures progress { (w : ℕ × ℕ × ℕ) → result ≡ Some w → (0 < w.0) × (w.0 ≤ 1920) × (position + w.0 ≤ frames) × (50 * w.0 ≤ rate) }
+    ensures bounds { (w : ℕ × ℕ × ℕ) → result ≡ Some w → (w.1 ≤ w.2) × (0 < w.2) × (w.2 ≤ w.0 + 63) × (w.0 + 63 ≤ 1983) }
+    ensures direct { (w : ℕ × ℕ × ℕ) → result ≡ Some w → rate ≡ 48000 → (w.1 ≡ 0) × (w.2 ≡ w.0) × (w.0 ≤ 960) }
+    ensures cold { (w : ℕ × ℕ × ℕ) → result ≡ Some w → cached ≡ false → (w.1 < w.2) × (w.1 ≤ 31) }
+    ensures tail { (w : ℕ × ℕ × ℕ) → result ≡ Some w → rate ≢ 48000 → cached ≡ true → (w.1 ≡ 63) × (w.1 ≤ w.2) }
+    ensures real { (w : ℕ × ℕ × ℕ) → result ≡ Some w → (specs.first frames position rate cached + (w.2 - w.1) ≡ specs.stop frames position w.0 rate) × (specs.stop frames position w.0 rate ≤ frames) }
+    ensures mapping { (w : ℕ × ℕ × ℕ) (i : ℕ) → result ≡ Some w → w.1 ≤ i → i < w.2 → specs.first frames position rate cached + (i - w.1) + cond (eqb rate 48000) 0 31 ≡ position + i }
+    ensures continuity { (w : ℕ × ℕ × ℕ) → result ≡ Some w → specs.stop frames position w.0 rate ≡ specs.first frames (position + w.0) rate true }
+    ensures leading { (w : ℕ × ℕ × ℕ) → result ≡ Some w → cached ≡ false → 0 < w.1 → specs.first frames position rate cached ≡ 0 }
+    ensures trailing { (w : ℕ × ℕ × ℕ) → result ≡ Some w → rate ≢ 48000 → w.2 < w.0 + 63 → specs.stop frames position w.0 rate ≡ frames }
+    ensures tap { (w : ℕ × ℕ × ℕ) (i k : ℕ) → result ≡ Some w → i < w.0 → k < 64 → (i + k < w.0 + 63) × (i + k < 1983) }
+    ensures last { (w : ℕ × ℕ × ℕ) → result ≡ Some w → (w.2 - 1 < w.2) × ((w.2 - w.1) * 8 ≤ 1983 * 8) }
+{
+    if position >= frames || rate == 0 || rate > 96000 || block == 0 || block > rate / 50 {
+        return None;
+    }
+    let remaining = frames - position;
+    let count = remaining.min(block);
+    if rate == 48000 { return Some((count, 0, count)); }
+    let end = LEFT + (count + RIGHT).min(remaining);
+    if cached {
+        // Even a short final block can be completely present in the cache.
+        return Some((count, OVERLAP, end.max(OVERLAP)));
+    }
+    Some((count, LEFT.saturating_sub(position), end))
+}
+
+#[total]
+pub fn bytes(begin: usize, end: usize, stride: usize) -> Option<usize>
+    ensures exact { result ≡ specs.bytes begin end stride }
+    ensures span { (n i : ℕ) → result ≡ Some n → i < end - begin → i * stride + stride ≤ n }
+    ensures bounds { (n : ℕ) → result ≡ Some n → (begin ≤ end) × (end ≤ 1983) × (n ≤ 1983 * 8) }
+    ensures direct { (n : ℕ) → result ≡ Some n → end ≤ 960 → stride ≤ 4 → n ≤ 3840 }
+{
+    if begin > end || end > MAX_INPUT || stride == 0 || stride > 8 { return None; }
+    Some((end - begin) * stride)
+}
+
+// The byte offset may be at EOF. The caller validates the source span.
+#[total]
+pub fn byte_offset(base: usize, frame: usize, stride: usize) -> Option<usize>
+    ensures exact { result ≡ specs.byte_offset base frame stride }
+    ensures bounds { (n : ℕ) → result ≡ Some n → (base ≤ n) × (n < 2 ^ 64) × (n - base ≡ frame * stride) }
+{
+    if stride == 0 || stride > 8 { return None; }
+    base.checked_add(frame.checked_mul(stride)?)
+}

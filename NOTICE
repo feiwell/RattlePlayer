@@ -1,0 +1,12 @@
+RattlePlayer
+Project license: Apache License 2.0. Third-party materials retain their own notices.
+
+This product includes software developed at Anthropic PBC.
+Rattle skills: .agents/upstream-rattle/NOTICE and .agents/upstream-rattle/LICENSE
+
+Codec data sources, attribution and license terms:
+  AVC CABAC (Cisco OpenH264)     docs/CABAC.md
+  HEVC tables (HM)              docs/HEVC-TABLES.md
+  AAC (AOSP / libxaac)          docs/AAC-TABLES.md
+  AC-3 allocation               docs/AC3-TABLES.md
+  MP3 synthesis window          docs/MP3-WINDOW.md

@@ -1,0 +1,23 @@
+#![targets("x86_64-linux")]
+
+/// Return the half-open NAL span in an AVC or HEVC length-prefixed sample.
+/// The exclusive end is the next prefix position. No payload bytes are read.
+#[total]
+pub fn next(sample: &[u8], pos: usize, width: usize, hevc: bool) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.next sample.now pos width hevc }
+    ensures prefix { (p : ℕ × ℕ) → result ≡ Some p → (width ≡ 1) ⊎ (width ≡ 2) ⊎ (width ≡ 4) }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (pos < p.0) × (p.0 < p.1) × (p.1 ≤ length sample.now) }
+    ensures shrinks { (p : ℕ × ℕ) → result ≡ Some p → length sample.now - p.1 < length sample.now - pos }
+    ensures size { (p : ℕ × ℕ) → result ≡ Some p → (p.0 ≡ pos + width) × (p.1 ≡ p.0 + specs.size sample.now pos width) × (p.0 + cond hevc 2 1 ≤ p.1) }
+{
+    if pos > sample.len() || width > sample.len()-pos { return None; }
+    let size = match width {
+        1 => sample[pos] as usize,
+        2 => u16::from_be_bytes([sample[pos], sample[pos+1]]) as usize,
+        4 => u32::from_be_bytes([sample[pos], sample[pos+1], sample[pos+2], sample[pos+3]]) as usize,
+        _ => return None,
+    };
+    let start = pos + width;
+    if size == 0 || (hevc && size < 2) || size > sample.len()-start { return None; }
+    Some((start, start + size))
+}

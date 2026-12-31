@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.audio_window.crate.needs use output_frames-returns-clause-bounds-goal
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌≤◌, ◌<◌
+from native.Nat use le-div_iff_mul-le, div-lt_iff_lt-mul
+
+pub output_frames-returns-clause-bounds {𝓁} : output_frames-returns-clause-bounds-goal {𝓁}
+output_frames-returns-clause-bounds known =
+    let r = known.args.rate in
+    let top = known.args.count * 48000 + r - 1 in
+    let positive : 0 < r = omega in
+    let first : 1 ≤ top / r = (le-div_iff_mul-le positive).1 omega in
+    let last : top / r < 961 = (div-lt_iff_lt-mul positive).1 omega in
+    grind_qf

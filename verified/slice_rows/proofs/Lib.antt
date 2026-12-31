@@ -1,0 +1,166 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
+from Rattle.slice_rows.crate.needs use span-prove-goal, span-returns-clause-row-goal
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+from native.Nat use mul-sub, div-eq_of_eq-mul_right, div-add-mod, mul-le-mul_right
+
+from Rattle.slice_rows.crate.needs use
+    picture-returns-else-span-clause-complete-goal, picture-loop-i-preserved-goal,
+    picture-returns-clause-count-goal, picture-returns-clause-rows-goal,
+    picture-returns-then-len-gt135-clause-complete-goal
+from Rattle.slice_rows.specs use checked, steps, owns, unique, row_at, addr, cells, span
+from RattleGenerated.Prelude use Bool, List, length, None, ◌≢◌, inl, inr, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_elem?-eq-get_or, get_or, get_or-eq_default
+from native.Nat use mul-div_cancel_left, zero-div
+
+-- Both endpoints are multiples of cols. Taking their difference before
+-- dividing and taking it after dividing describe the same substream count.
+distance : (start stop cols : ℕ) → 0 < cols → start % cols ≡ 0 → stop % cols ≡ 0 →
+    (stop - start) / cols ≡ stop / cols - start / cols
+distance start stop cols positive first last =
+    div-eq_of_eq-mul_right positive
+      (omega (mul-sub cols (stop / cols) (start / cols), div-add-mod start cols, div-add-mod stop cols))
+
+pub span-prove {𝓁} : span-prove-goal {𝓁}
+span-prove known =
+    let aligned = distance known.args.start known.args.stop known.cols.result
+        (grind default_tactic) known.if-start-ne0.is known.if-stop-ne0.is in
+    grind_qf
+
+pub span-returns-clause-row {𝓁} : span-returns-clause-row-goal {𝓁}
+span-returns-clause-row known p r c value lo hi inside =
+    let right : r + 1 ≤ p.1 = omega in
+    grind (default_tactic, mul-le-mul_right known.cols.result lo, mul-le-mul_right known.cols.result right)
+
+pub picture-returns-else-span-clause-complete {𝓁} : picture-returns-else-span-clause-complete-goal {𝓁}
+picture-returns-else-span-clause-complete known valid =
+    let i = known.loop-i.i in
+    let xs = known.args.plan.now in
+    let total = known.total.result in
+    let within : i < length xs = omega in
+    let step = valid.3 i within in
+    let area : total ≡ cells known.args.width known.args.log2 * cells known.args.height known.args.log2 = known.prove in
+    let entry : known.element-plan-2.value ≡ get_or xs i (total, 0) =
+        grind_qf only (known.element-plan-2.is, get_elem?-eq-get_or xs (total, 0) within) in
+    absurd (step (grind_qf only (area, entry, known.prove-5, known.prove-6,
+                                  known.in-None.is, known.span-_pair.ensures.exact)))
+
+pub picture-loop-i-preserved {𝓁} : picture-loop-i-preserved-goal {𝓁}
+picture-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let xs = known.args.plan.now in
+    let total = known.total.result in
+    let within : i < length xs = omega in
+    let q = known.span-_pair.ensures.quotient known.in-Some.field-0 known.in-Some.is in
+    let read = get_elem?-eq-get_or xs (total, 0) within in
+    (omega, λ j smaller. grind default_tactic,
+            λ j smaller. grind default_tactic,
+            λ j smaller. grind default_tactic)
+
+-- Each positive-length interval advances at least one row. Induction
+-- also gives monotonicity for arbitrary (not just adjacent) boundaries.
+rise : (a : ℕ → ℕ) (n : ℕ) → steps a n →
+    (j i : ℕ) → j ≤ n → i ≤ j → a i + (j - i) ≤ a j
+rise a n more zero i stop order = grind_qf
+rise a n more (suc j) i stop order =
+    let split : (i ≤ j) ⊎ (i ≡ suc j) = grind_qf in
+    elim split [
+      | inl before ↦ grind_qf (rise a n more j i omega before, more j stop)
+      | inr same ↦ grind_qf
+    ]
+
+-- For every row below the endpoint of a prefix, either the previous
+-- prefix covers it already, or the newly appended interval does.
+locate : (a : ℕ → ℕ) (k r : ℕ) → a 0 ≡ 0 → r < a k → (i : ℕ) × owns a k r i
+locate a zero r start past = absurd omega
+locate a (suc k) r start past =
+    let split : (r < a k) ⊎ (a k ≤ r) = grind_qf in
+    elim split [
+      | inl before ↦
+          let found = locate a k r start before in
+          (found.0, (omega found.1.0, found.1.1, found.1.2))
+      | inr here ↦ (k, (omega, here, grind_qf))
+    ]
+
+ordered : (a : ℕ → ℕ) (n r i j : ℕ) → steps a n → owns a n r i → owns a n r j → j ≤ i
+ordered a n r i j more at_i at_j =
+    let split : (i < j) ⊎ (j ≤ i) = grind_qf in
+    elim split [
+      | inl before ↦ absurd (omega (rise a n more j (i + 1) (omega at_j.0) omega, at_i.2, at_j.1))
+      | inr after ↦ after
+    ]
+
+partition_rows : (a : ℕ → ℕ) (n rows : ℕ) → steps a n → a 0 ≡ 0 → a n ≡ rows → unique a n rows
+partition_rows a n rows more start last r inside =
+    let found = locate a n r start omega in
+    (found.0, found.1, λ j other. omega (ordered a n r j found.0 more other found.1,
+                                           ordered a n r found.0 j more found.1 other))
+
+last_row : (xs : List (ℕ × ℕ)) (cols rows : ℕ) → 0 < cols →
+    row_at xs cols rows (length xs) ≡ rows
+last_row xs cols rows positive =
+    let stop = get_or-eq_default xs (cols * rows, 0) {n = length xs} omega in
+    grind_qf (mul-div_cancel_left rows positive)
+
+first_row : (xs : List (ℕ × ℕ)) (cols rows : ℕ) →
+    addr xs (cols * rows) 0 ≡ 0 → row_at xs cols rows 0 ≡ 0
+first_row xs cols rows zero_address = grind_qf (zero-div cols)
+
+pub picture-returns-clause-count {𝓁} : picture-returns-clause-count-goal {𝓁}
+picture-returns-clause-count known _ =
+    let xs = known.args.plan.now in
+    let n = length xs in
+    let cols = known.cols.result in
+    let rows = known.rows.result in
+    let len : known.loop-i.i ≡ n = omega in
+    let more : steps (row_at xs cols rows) n = rw len at known.loop-i.invariant.2 in
+    let gap = rise (row_at xs cols rows) n more n 0 omega omega in
+    let last = last_row xs cols rows known.prove-4 in
+    (omega, omega known.prove-3, omega)
+
+pub picture-returns-clause-rows {𝓁} : picture-returns-clause-rows-goal {𝓁}
+picture-returns-clause-rows known _ =
+    let xs = known.args.plan.now in
+    let n = length xs in
+    let cols = known.cols.result in
+    let rows = known.rows.result in
+    let len : known.loop-i.i ≡ n = omega in
+    let more : steps (row_at xs cols rows) n = rw len at known.loop-i.invariant.2 in
+    let first : addr xs (cols * rows) 0 ≡ 0 =
+        grind_qf only (known.element-plan.is, known.if-plan-ne0.is,
+                       get_elem?-eq-get_or xs (cols * rows, 0) {n = 0} (omega only (known.if-len-eq0.is, known.len.ensures.value))) in
+    let proof = partition_rows (row_at xs cols rows) n rows more
+                      (first_row xs cols rows first) (last_row xs cols rows known.prove-4) in
+    rw (known.prove-2, known.prove-3) at proof
+
+-- Even without a slice-count limit, a successful span advances one row.
+positive_span : (w h log2 start stop : ℕ) (wpp : Bool) (entries : ℕ) →
+    span w h log2 start stop wpp entries ≢ None → start / cells w log2 < stop / cells w log2
+positive_span w h log2 start stop wpp entries accepted = grind default_tactic
+
+all_steps : (w h log2 : ℕ) (wpp : Bool) (plan : List (ℕ × ℕ)) →
+    checked w h log2 wpp plan (length plan) → steps (row_at plan (cells w log2) (cells h log2)) (length plan)
+all_steps w h log2 wpp plan checked_here i inside =
+    let total = cells w log2 * cells h log2 in
+    positive_span w h log2 (addr plan total i) (addr plan total (i + 1)) wpp
+                  (get_or plan i (total, 0)).1 (checked_here i inside)
+
+pub picture-returns-then-len-gt135-clause-complete {𝓁} : picture-returns-then-len-gt135-clause-complete-goal {𝓁}
+picture-returns-then-len-gt135-clause-complete known valid =
+    let w = known.args.width in
+    let h = known.args.height in
+    let k = known.args.log2 in
+    let xs = known.args.plan.now in
+    let n = length xs in
+    let cols = cells w k in
+    let rows = cells h k in
+    let positive : 0 < cols = grind only (default_tactic, valid.0) in
+    let bounded : rows ≤ 135 = grind only (default_tactic, valid.0) in
+    let more = all_steps w h k known.args.wpp xs valid.3 in
+    let gap = rise (row_at xs cols rows) n more n 0 omega omega in
+    let last = last_row xs cols rows positive in
+    grind_qf

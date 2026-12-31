@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, leb, length, min, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌||◌, ◌∷◌
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from native.List use get_or
+
+abbrev pub supported : ℕ → Bool
+supported rate =
+    eqb rate 8000 || eqb rate 11025 || eqb rate 12000 || eqb rate 16000 || eqb rate 22050 ||
+    eqb rate 24000 || eqb rate 32000 || eqb rate 44100 || eqb rate 48000 || eqb rate 88200 || eqb rate 96000
+
+abbrev pub le16 : List ℕ → ℕ → ℕ
+le16 xs i = of_little_endian [ get_or xs i 0, get_or xs (i + 1) 0 ]
+
+abbrev pub le32 : List ℕ → ℕ → ℕ
+le32 xs i = of_little_endian [ get_or xs i 0, get_or xs (i + 1) 0, get_or xs (i + 2) 0, get_or xs (i + 3) 0 ]
+
+-- WAVE_FORMAT_EXTENSIBLE has a 16-byte GUID. Its first two bytes hold
+-- the subtype, followed by 00 00 00 00 10 00 80 00 00 aa 00 38 9b 71.
+abbrev pub guid_tail : List ℕ → Bool
+guid_tail xs = eqb (le32 xs 26) 0 && eqb (le32 xs 30) 8388624 &&
+               eqb (le32 xs 34) 939567616 && eqb (le16 xs 38) 29083
+
+abbrev pub extension : List ℕ → ℕ → ℕ
+extension xs size =
+    let extra = le16 xs 16 in
+    let mask = le32 xs 20 in
+    let allowed = cond (eqb (le16 xs 2) 1) 4 3 in
+    cond (leb 40 size && leb 40 (length xs) && leb 22 extra && leb (18 + extra) size &&
+          eqb (le16 xs 18) (le16 xs 14) && (eqb mask 0 || eqb mask allowed) && guid_tail xs)
+         (le16 xs 24) 0
+
+abbrev pub format : List ℕ → ℕ → Option (ℕ × ℕ × ℕ × Bool)
+format xs size =
+    let tag = le16 xs 0 in
+    let code = cond (eqb tag 65534) (extension xs size) tag in
+    let channels = le16 xs 2 in
+    let rate = le32 xs 4 in
+    let bits = le16 xs 14 in
+    let width = bits / 8 in
+    let stride = channels * width in
+    let pcm = eqb code 1 && (eqb bits 8 || eqb bits 16 || eqb bits 24 || eqb bits 32) in
+    let float = eqb code 3 && eqb bits 32 in
+    cond (leb 16 size && leb size 4294967295 && leb (min size 40) (length xs) &&
+          (pcm || float) && (eqb channels 1 || eqb channels 2) && supported rate &&
+          eqb (le16 xs 12) stride && eqb (le32 xs 8) (stride * rate))
+         (Some (rate, width, stride, float)) None
+
+abbrev pub chunk : ℕ → ℕ → ℕ → Bool → Option (ℕ × ℕ × ℕ)
+chunk total left size is_data =
+    let pad = cond (is_data && eqb size left) 0 (size % 2) in
+    cond (leb total 4294967295 && leb (12 + left) total && leb (size + pad) left)
+         (Some (total + 8 - left, pad, left - size - pad)) None
+
+abbrev pub frames : ℕ → ℕ → Option ℕ
+frames size stride =
+    cond (leb 1 size && leb size 4294967295 && leb 1 stride && leb stride 8 && eqb (size % stride) 0)
+         (Some (size / stride)) None

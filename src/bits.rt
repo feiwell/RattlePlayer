@@ -1,0 +1,118 @@
+// Bounded MSB-first reader for audio and video syntax.
+pub struct Bits<'a> {
+    pub data: &'a [u8],
+    pub pos: usize,
+}
+
+impl<'a> Bits<'a> {
+    #[total]
+    pub fn new(data: &'a [u8]) -> Bits<'a>
+        ensures start { result.pos ≡ 0 }
+        ensures input { result.«data».now ≡ «data».now }
+    {
+        Bits { data, pos: 0 }
+    }
+
+    #[inline]
+    #[total]
+    pub fn left(&self) -> usize
+        ensures { result ≡ specs.remaining self.now.«data».now self.now.pos }
+    {
+        // The addressable bit count is capped by the cursor type.
+        self.data.len().saturating_mul(8).saturating_sub(self.pos)
+    }
+
+    #[inline]
+    #[total]
+    pub fn bit(&mut self) -> Option<bool>
+        ensures source { self.new.«data».now ≡ self.old.«data».now }
+        ensures value { 0 < specs.remaining self.old.«data».now self.old.pos → result ≡ Some (specs.high_bit self.old.«data».now self.old.pos) }
+        ensures step { 0 < specs.remaining self.old.«data».now self.old.pos → self.new.pos ≡ self.old.pos + 1 }
+        ensures failure { specs.remaining self.old.«data».now self.old.pos ≡ 0 → result ≡ None × self.new.pos ≡ self.old.pos }
+    {
+        if self.pos / 8 >= self.data.len() || self.pos == usize::MAX { return None; }
+        let value = (self.data[self.pos / 8] >> (7 - self.pos % 8)) & 1;
+        self.pos += 1;
+        Some(value != 0)
+    }
+
+    #[total]
+    pub fn take(&mut self, n: usize) -> Option<usize>
+        ensures source { self.new.«data».now ≡ self.old.«data».now }
+        ensures success { n ≤ 32 → n ≤ specs.remaining self.old.«data».now self.old.pos → result ≡ Some (specs.read_bits self.old.«data».now self.old.pos n) }
+        ensures step { n ≤ 32 → n ≤ specs.remaining self.old.«data».now self.old.pos → self.new.pos ≡ self.old.pos + n }
+        ensures bound { (v : ℕ) → result ≡ Some v → v < 2 ^ n }
+        ensures failure { 32 < n ⊎ specs.remaining self.old.«data».now self.old.pos < n → result ≡ None × self.new.pos ≡ self.old.pos }
+    {
+        if n > 32 || n > self.left() { return None; }
+        let mut i = 0usize;
+        let mut word = 0usize;
+        while i < n {
+            let byte = self.data[self.pos / 8] as usize;
+            // Append up to a byte at a time, most significant bit first.
+            let free = 8 - self.pos % 8;
+            let count = free.min(n - i);
+            let scale = 1usize << count;
+            word = word * scale + ((byte >> (free - count)) & (scale - 1));
+            self.pos += count;
+            i += count;
+        }
+        Some(word)
+    }
+
+    // Do not consume a partial code word. Probe first, then check that
+    // the entire suffix fits before committing the cursor in ue().
+    #[total]
+    fn prefix(&self) -> Option<usize>
+        ensures present { (z : ℕ) → result ≡ Some z → specs.golomb_prefix self.now.«data».now self.now.pos z }
+        ensures complete { (z : ℕ) → specs.golomb_prefix self.now.«data».now self.now.pos z → result ≡ Some z }
+    {
+        let mut probe = Bits { data: self.data, pos: self.pos };
+        let mut zeros = 0usize;
+        while zeros < 32 {
+            if probe.bit()? { return Some(zeros); }
+            zeros += 1;
+        }
+        None
+    }
+
+    #[total]
+    pub fn ue(&mut self) -> Option<usize>
+        ensures source { self.new.«data».now ≡ self.old.«data».now }
+        ensures success { (z : ℕ) → specs.golomb_code self.old.«data».now self.old.pos z → result ≡ Some (specs.ue_value self.old.«data».now self.old.pos z) × self.new.pos ≡ self.old.pos + 2 * z + 1 }
+        ensures present { (v : ℕ) → result ≡ Some v → specs.golomb_code self.old.«data».now self.old.pos ((self.new.pos - self.old.pos) / 2) }
+        ensures bound { (v : ℕ) → result ≡ Some v → v ≤ 4294967294 }
+        ensures failure { result ≡ None → self.new.pos ≡ self.old.pos }
+    {
+        let zeros = self.prefix()?;
+        if 2 * zeros + 1 > self.left() { return None; }
+        self.pos += zeros + 1;
+        Some((1usize << zeros) - 1 + self.take(zeros)?)
+    }
+
+    #[total]
+    pub fn se(&mut self) -> Option<i32>
+        ensures source { self.new.«data».now ≡ self.old.«data».now }
+        ensures success { (z : ℕ) → specs.golomb_code self.old.«data».now self.old.pos z → result ≡ Some (specs.se_value (specs.ue_value self.old.«data».now self.old.pos z)) × self.new.pos ≡ self.old.pos + 2 * z + 1 }
+        ensures bound { (v : ℤ) → result ≡ Some v → (pos 0 -ℤ pos 2147483647 ≤ℤ v) × (v ≤ℤ pos 2147483647) }
+        ensures present { (v : ℤ) → result ≡ Some v → specs.golomb_code self.old.«data».now self.old.pos ((self.new.pos - self.old.pos) / 2) }
+        ensures failure { result ≡ None → self.new.pos ≡ self.old.pos }
+    {
+        let code = self.ue()?;
+        let v = ((code + 1) / 2) as i32;
+        if code % 2 == 0 { Some(-v) } else { Some(v) }
+    }
+
+    #[total]
+    pub fn align(&mut self) -> Option<()>
+        ensures source { self.new.«data».now ≡ self.old.«data».now }
+        ensures success { specs.padding self.old.pos ≤ specs.remaining self.old.«data».now self.old.pos → result ≡ Some tt × self.new.pos ≡ self.old.pos + specs.padding self.old.pos }
+        ensures failure { specs.remaining self.old.«data».now self.old.pos < specs.padding self.old.pos → result ≡ None × self.new.pos ≡ self.old.pos }
+        ensures aligned { result ≡ Some tt → self.new.pos % 8 ≡ 0 }
+        ensures first { result ≡ Some tt → (p : ℕ) → self.old.pos ≤ p → p % 8 ≡ 0 → self.new.pos ≤ p }
+    {
+        let n = (8 - self.pos % 8) % 8;
+        self.take(n)?;
+        Some(())
+    }
+}

@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use
+    None, Option, Some, cond, eqb, leb, ltb, min, pos, ℕ, ℤ, ◌%◌, ◌&&◌, ◌||◌, ◌+◌, ◌-◌, ◌/◌, ◌+ℤ◌, ◌-ℤ◌
+from RattleIntegers.Integer use leb_ℤ, ltb_ℤ, positive_part, negative
+
+abbrev pub bias : ℕ → ℕ
+bias depth = cond (eqb depth 10) 12 0
+
+-- Table 8-10. The unshifted input q ranges from -bias to 57.
+abbrev pub chroma : ℕ → ℤ → ℕ → ℕ
+chroma qp offset depth =
+  let b = bias depth in
+  let raw = pos (min qp (51 + b)) +ℤ offset -ℤ pos b in
+  let q = min 57 (positive_part raw) in
+  cond (ltb q 30) (positive_part (raw +ℤ pos b))
+    (b + cond (ltb q 34) (q - 1) (cond (ltb q 44) (33 + (q - 34) / 2) (q - 6)))
+
+abbrev pub update : ℕ → ℤ → ℕ → Option ℕ
+update qp delta depth =
+  let n = 52 + bias depth in
+  let half = n / 2 in
+  cond ((eqb depth 8 || eqb depth 10) && ltb qp n
+        && leb_ℤ (negative half) delta && ltb_ℤ delta (pos half))
+       (Some (positive_part (pos (qp + n) +ℤ delta) % n)) None

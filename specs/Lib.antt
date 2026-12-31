@@ -1,0 +1,81 @@
+from Prim.Native.Nat use zero, suc, ◌+◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, [], ◌∷◌, bit_and, cond, eqb, false, length, min, not, pos, true, ℕ, ℤ, ◌%◌,
+    ◌*◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+
+abbrev pub remaining : List ℕ → ℕ → ℕ
+remaining xs cursor = min (length xs * 8) (2 ^ 64 - 1) - cursor
+
+abbrev pub digit : List ℕ → ℕ → ℕ
+digit xs cursor = bit_and (get_or xs (cursor / 8) 0 / 2 ^ (7 - cursor % 8)) 1
+
+abbrev pub high_bit : List ℕ → ℕ → Bool
+high_bit xs cursor = not (eqb (digit xs cursor) 0)
+
+-- Numeric value of the prefix in transmission order, one bit per step.
+abbrev pub read_bits : List ℕ → ℕ → ℕ → ℕ
+read_bits xs start zero = 0
+read_bits xs start (suc i) =
+    read_bits xs start i * 2 + digit xs (start + i)
+
+abbrev pub padding : ℕ → ℕ
+padding offset = (8 - offset % 8) % 8
+
+-- Exp-Golomb prefix length z is the index of the first one (at most 31).
+abbrev pub zero_prefix : List ℕ → ℕ → ℕ → Type 0
+zero_prefix xs p n = (i : ℕ) → i < n → high_bit xs (p + i) ≡ false
+
+abbrev pub golomb_prefix : List ℕ → ℕ → ℕ → Type 0
+golomb_prefix xs p z = (z ≤ 31) × (z < remaining xs p) × zero_prefix xs p z × (high_bit xs (p + z) ≡ true)
+
+abbrev pub golomb_code : List ℕ → ℕ → ℕ → Type 0
+golomb_code xs p z = golomb_prefix xs p z × (2 * z + 1 ≤ remaining xs p)
+
+abbrev pub ue_value : List ℕ → ℕ → ℕ → ℕ
+ue_value xs p z = 2 ^ z - 1 + read_bits xs (p + z + 1) z
+
+abbrev pub se_value : ℕ → ℤ
+se_value v = cond (eqb (v % 2) 0) (pos 0 -ℤ pos ((v + 1) / 2)) (pos ((v + 1) / 2))
+
+-- AVC and HEVC VUI prefixes, measured from the first flag of each field.
+abbrev pub aspect_width : List ℕ → ℕ → ℕ
+aspect_width xs p = cond (high_bit xs p)
+    (cond (eqb (read_bits xs (p + 1) 8) 255) 41 9) 1
+
+abbrev pub overscan_width : List ℕ → ℕ → ℕ
+overscan_width xs p = cond (high_bit xs p) 2 1
+
+abbrev pub signal_width : List ℕ → ℕ → ℕ
+signal_width xs p = cond (high_bit xs p) (cond (high_bit xs (p + 5)) 30 6) 1
+
+abbrev pub signal_fields : List ℕ → ℕ → List (Option ℕ)
+signal_fields xs p =
+    let full = Some (cond (high_bit xs (p + 4)) 1 0) in
+    cond (high_bit xs p)
+        (cond (high_bit xs (p + 5))
+            [ full, Some (read_bits xs (p + 6) 8), Some (read_bits xs (p + 14) 8), Some (read_bits xs (p + 22) 8) ]
+            [ full, None, None, None ])
+        [ None, None, None, None ]
+
+abbrev pub signal_at : List ℕ → ℕ → ℕ
+signal_at xs p =
+    let q = p + aspect_width xs p in q + overscan_width xs q
+
+abbrev pub vui_width : List ℕ → ℕ → ℕ
+vui_width xs p =
+    let q = signal_at xs p in q + signal_width xs q - p
+
+abbrev pub vui_fields : List ℕ → ℕ → List (Option ℕ)
+vui_fields xs p = signal_fields xs (signal_at xs p)
+
+-- Unspecified aspect ratio consumes only its flag. Extended SAR carries two
+-- 16-bit fields. Interpretation, cropping and container precedence are separate.
+abbrev pub aspect : List ℕ → ℕ → ℕ × ℕ × ℕ
+aspect xs p =
+    let idc = read_bits xs (p + 1) 8 in
+    cond (high_bit xs p)
+        (cond (eqb idc 255)
+            (idc, read_bits xs (p + 9) 16, read_bits xs (p + 25) 16)
+            (idc, 0, 0))
+        (0, 0, 0)

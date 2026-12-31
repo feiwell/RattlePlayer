@@ -1,0 +1,44 @@
+#![targets("x86_64-linux")]
+
+#[derive(Drop)]
+#[total]
+pub struct Kernel {
+    taps: [i32; 64],
+    ghost limited: { specs.allowed taps 64 },
+}
+
+impl Kernel {
+    #[total]
+    pub fn new(taps: [i32; 64]) -> Option<Kernel>
+        ensures retained { (k : types.Kernel) → result ≡ Some k → k.taps ≡ taps }
+        ensures valid { (k : types.Kernel) → result ≡ Some k → specs.allowed taps 64 }
+        ensures complete { specs.allowed taps 64 → result ≢ None }
+    {
+        let mut i = 0usize;
+        while i < 64 {
+            if taps[i].unsigned_abs() > 33554432 { return None; }
+            i += 1;
+        }
+        Some(Kernel { taps })
+    }
+
+    #[total]
+    pub fn dot(&self, input: &[(i32, i32)], base: usize) -> Option<(i64, i64)>
+        ensures short { length input.now < base + 64 → result ≡ None }
+        ensures exact { base + 64 ≤ length input.now → result ≡ Some (specs.sums input.now base self.now.taps 64) }
+        ensures bounds { (p : ℤ × ℤ) → result ≡ Some p → specs.bounded p.0 64 × specs.bounded p.1 64 }
+    {
+        if base > input.len() || input.len() - base < 64 { return None; }
+        let mut i = 0usize;
+        let mut l = 0i64;
+        let mut r = 0i64;
+        while i < 64 {
+            let pair = input[base + i];
+            let weight = self.taps[i] as i64;
+            l += pair.0 as i64 * weight;
+            r += pair.1 as i64 * weight;
+            i += 1;
+        }
+        Some((l, r))
+    }
+}

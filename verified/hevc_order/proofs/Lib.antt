@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use with_powers as default_tactic
+from Rattle.hevc_order.crate.needs use order-returns-clause-distance-goal, order-returns-clause-low-goal
+from Prim.Native.Nat use zero, suc, ℕ, ◌<◌, ◌^◌, ◌/◌, ◌*◌, ◌+◌
+from native.Nat use pow-suc, mod-eq_of_lt
+from RattleIntegers.Proofs.Modulo use modulo-lt, modulo_of_congruent, floor_div-modulo
+from RattleIntegers.Proofs.Integer use integers
+from RattleIntegers.Integer use modulo, floor_div, positive_part, negative_part, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌
+from std.Path use ◌∙◌, ◌≡◌
+from std.Logic use inl, inr, ◌⊎◌
+
+even : (bits : ℕ) → 0 < bits → 2 ^ bits ≡ (2 ^ bits / 2) * 2
+even zero posb = absurd omega
+even (suc k) posb = omega (pow-suc 2 k)
+
+pub order-returns-clause-distance {𝓁} : order-returns-clause-distance-goal {𝓁}
+order-returns-clause-distance known a p old nonidr ok =
+    let b = known.args.bits in
+    let positive : 0 < 2 ^ b = grind default_tactic in
+    grind (default_tactic, even b (omega known.if-bits-lt4.is), modulo-lt (2 ^ b) positive a)
+
+-- Cancelling the previous remainder and adding or subtracting a cycle
+-- leaves the signalled least significant bits, even for negative POCs.
+low_bits : (a p : ℤ) (lsb n : ℕ) → lsb < n →
+    let centre = a +ℤ (pos lsb -ℤ pos (modulo a n)) in
+    (p ≡ centre +ℤ pos n) ⊎ (p ≡ centre -ℤ pos n) ⊎ (p ≡ centre) →
+    modulo p n ≡ lsb
+low_bits a p lsb n valid cases =
+    let posn : 0 < n = omega in
+    let plus = positive_part (floor_div a n) in
+    let minus = negative_part (floor_div a n) in
+    let eqn = floor_div-modulo n posn a in
+    elim cases [
+      | inl forward ↦ modulo_of_congruent n posn p lsb (plus + 1) minus (omega integers) ∙ mod-eq_of_lt valid
+      | inr other ↦ elim other [
+        | inl back ↦ modulo_of_congruent n posn p lsb plus (minus + 1) (omega integers) ∙ mod-eq_of_lt valid
+        | inr same ↦ modulo_of_congruent n posn p lsb plus minus (omega integers) ∙ mod-eq_of_lt valid
+      ]
+    ]
+
+pub order-returns-clause-low {𝓁} : order-returns-clause-low-goal {𝓁}
+order-returns-clause-low known p nonidr ok =
+    low_bits known.prev.result p known.args.lsb (2 ^ known.args.bits) (grind default_tactic)
+      (grind default_tactic)

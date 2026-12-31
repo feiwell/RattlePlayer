@@ -1,0 +1,6 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "hevc_hrd_bounds",
+    visibility = ["//:__pkg__"],
+)

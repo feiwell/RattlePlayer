@@ -1,0 +1,66 @@
+// Check one independent HEVC slice, covering complete CTU rows.
+// All addresses are in raster order, with an exclusive upper endpoint.
+#[total]
+pub fn span(width: usize, height: usize, log2: usize, start: usize, stop: usize,
+            wpp: bool, entries: usize) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.span width height log2 start stop wpp entries }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (p.0 < p.1) × (p.1 ≤ specs.cells height log2) × (p.1 ≤ 135) × (1 ≤ p.1 - p.0) × (p.1 - p.0 ≤ 135) }
+    ensures limits { (p : ℕ × ℕ) → result ≡ Some p → (1 ≤ specs.cells width log2) × (specs.cells width log2 ≤ 256) × (stop ≤ 34560) }
+    ensures endpoints { (p : ℕ × ℕ) → result ≡ Some p → (p.0 * specs.cells width log2 ≡ start) × (p.1 * specs.cells width log2 ≡ stop) }
+    ensures quotient { (p : ℕ × ℕ) → result ≡ Some p → (p.0 ≡ start / specs.cells width log2) × (p.1 ≡ stop / specs.cells width log2) }
+    ensures offsets { (p : ℕ × ℕ) → result ≡ Some p → (entries ≡ cond wpp (p.1 - p.0 - 1) 0) × (entries ≤ 134) }
+    ensures row { (p : ℕ × ℕ) (r c : ℕ) → result ≡ Some p → p.0 ≤ r → r < p.1 → c < specs.cells width log2 → specs.covers width height log2 start stop r c }
+    ensures pixel { (p : ℕ × ℕ) (r c : ℕ) → result ≡ Some p → p.0 ≤ r → r < p.1 → c < specs.cells width log2 → (r * 2 ^ log2 < height) × (c * 2 ^ log2 < width) }
+    ensures last { (p : ℕ × ℕ) → result ≡ Some p → wpp ≡ true → entries ≡ (stop - start) / specs.cells width log2 - 1 }
+    ensures stream { (p : ℕ × ℕ) (r : ℕ) → result ≡ Some p → wpp ≡ true → p.0 ≤ r → r + 1 < p.1 → r - p.0 < entries }
+{
+    if width == 0 || width > 4096 || height == 0 || height > 2160 { return None; }
+    if log2 < 4 || log2 > 6 { return None; }
+    let size = 1usize << log2;
+    let cols = (width + size - 1) / size;
+    let rows = (height + size - 1) / size;
+    if start >= stop || stop > cols * rows { return None; }
+    if start % cols != 0 || stop % cols != 0 { return None; }
+    let first = start / cols;
+    let limit = stop / cols;
+    prove! { (stop - start) / cols ≡ limit - first };
+    let wanted = if wpp { limit - first - 1 } else { 0 };
+    if entries != wanted { return None; }
+    Some((first, limit))
+}
+
+// Validate the ordered plan for an entire picture before decoding any row.
+// Each entry gives (first CTU, number of entropy substream offsets).
+#[total]
+pub fn picture(width: usize, height: usize, log2: usize, wpp: bool, plan: &[(usize, usize)]) -> bool
+    ensures valid { result ≡ true → specs.picture width height log2 wpp plan.now }
+    ensures complete { specs.picture width height log2 wpp plan.now → result ≡ true }
+    ensures spans { result ≡ true → specs.intervals width height log2 wpp plan.now (length plan.now) }
+    ensures count { result ≡ true → (0 < length plan.now) × (length plan.now ≤ specs.cells height log2) × (length plan.now ≤ 135) }
+    ensures rows { result ≡ true → specs.unique (specs.row_at plan.now (specs.cells width log2) (specs.cells height log2)) (length plan.now) (specs.cells height log2) }
+{
+    if width == 0 || width > 4096 || height == 0 || height > 2160 { return false; }
+    if log2 < 4 || log2 > 6 { return false; }
+    if plan.len() == 0 || plan.len() > 135 { return false; }
+    if plan[0].0 != 0 { return false; }
+    let size = 1usize << log2;
+    let cols = (width + size - 1) / size;
+    let rows = (height + size - 1) / size;
+    let total = cols * rows;
+    prove! { total ≡ specs.cells width log2 * specs.cells height log2 };
+    prove! { cols ≡ specs.cells width log2 };
+    prove! { rows ≡ specs.cells height log2 };
+    prove! { 0 < cols };
+    let mut i = 0usize;
+    while i < plan.len() {
+        let start = plan[i].0;
+        let entries = plan[i].1;
+        let stop = if i + 1 < plan.len() { plan[i + 1].0 } else { total };
+        prove! { start ≡ specs.addr plan.now total i };
+        prove! { stop ≡ specs.addr plan.now total (i + 1) };
+        let Some(_pair) = span(width, height, log2, start, stop, wpp, entries) else { return false; };
+        prove! { _pair.0 < _pair.1 };
+        i += 1;
+    }
+    true
+}

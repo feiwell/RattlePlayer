@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, ltb, true, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌∷◌, ◌≤◌, ⊤
+from Rattle.core.specs.Numbers.Bits use little_endian, of_little_endian
+from native.List use get_or
+
+abbrev pub clock : ℕ → ℕ → ℕ → Bool
+clock position frames rate =
+    leb position frames && ltb 0 frames && ltb frames (2 ^ 32) &&
+    ltb 0 rate && leb rate 96000
+
+abbrev pub flags : Bool → Bool → ℕ
+flags paused muted = cond paused 1 0 + cond muted 2 0
+
+-- Binary format <IIIHBB>. Yield no header for invalid control state.
+abbrev pub status : ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Bool → Option (List ℕ)
+status position frames rate n volume paused muted =
+    cond (clock position frames rate && leb n 3840 && eqb (n % 4) 0 && leb volume 100)
+      (Some (little_endian 4 position ++ little_endian 4 frames ++ little_endian 4 rate ++
+             little_endian 2 n ++ [ volume, flags paused muted ]))
+      None
+
+-- Re-read the fields independently so the contract rules out truncation.
+abbrev pub word : List ℕ → ℕ → ℕ
+word xs i = of_little_endian [
+    get_or xs i 0, get_or xs (i + 1) 0, get_or xs (i + 2) 0, get_or xs (i + 3) 0 ]
+
+abbrev pub decode : List ℕ → ℕ × ℕ × ℕ × ℕ × ℕ × Bool × Bool
+decode xs =
+    let size = of_little_endian [ get_or xs 12 0, get_or xs 13 0 ] in
+    let bits = get_or xs 15 0 in
+    (word xs 0, word xs 4, word xs 8, size, get_or xs 14 0, eqb (bits % 2) 1, eqb (bits / 2) 1)
+
+abbrev pub target : ℕ → ℕ → ℕ → ℕ → Option ℕ
+target key position frames rate =
+    cond (clock position frames rate)
+      (cond (eqb key 97) (Some (position - 5 * rate))
+        (cond (eqb key 100) (Some (position + 5 * rate))
+          (cond (leb 48 key && leb key 57) (Some (frames * (key - 48) / 10)) None)))
+      None
+
+abbrev pub ascii : List ℕ → Type 0
+ascii [] = ⊤
+ascii (d ∷ rest) = (48 ≤ d) × (d ≤ 57) × ascii rest
+
+abbrev pub number : ℕ → List ℕ → ℕ
+number n [] = n
+number n (d ∷ rest) = number (10 * n + (d - 48)) rest
+
+
+-- Frame command and payload length, followed by either metadata or planes.
+abbrev pub frame_header : ℕ → ℕ → Option (List ℕ)
+frame_header command bytes =
+    cond (ltb 0 bytes && leb bytes 33554432)
+        (Some (little_endian 4 command ++ little_endian 4 bytes)) None
+
+abbrev pub valid_display : List ℕ → ℕ × ℕ → List ℕ → Bool
+valid_display color ratio crop =
+    leb (get_or color 0 0) 1 &&
+    ltb 0 ratio.0 && leb ratio.0 (4096 * 4294967295) &&
+    ltb 0 ratio.1 && leb ratio.1 (2160 * 4294967295) &&
+    ltb (get_or crop 0 0) (2 ^ 32) && ltb (get_or crop 1 0) (2 ^ 32) &&
+    ltb (get_or crop 2 0) (2 ^ 32) && ltb (get_or crop 3 0) (2 ^ 32)
+
+abbrev pub presentation : List ℕ → ℕ × ℕ → List ℕ → Option (List ℕ)
+presentation color ratio crop =
+    cond (valid_display color ratio crop)
+      (Some (color ++ little_endian 8 ratio.0 ++ little_endian 8 ratio.1 ++
+             little_endian 4 (get_or crop 0 0) ++ little_endian 4 (get_or crop 1 0) ++
+             little_endian 4 (get_or crop 2 0) ++ little_endian 4 (get_or crop 3 0)))
+      None
+
+-- Reconstruct each 64-bit integer from the two words on the wire.
+abbrev pub wide : List ℕ → ℕ → ℕ
+wide xs i = word xs i + (2 ^ 32) * word xs (i + 4)
+
+abbrev pub metadata : List ℕ → List ℕ × (ℕ × ℕ) × List ℕ
+metadata xs =
+    ([ get_or xs 0 0, get_or xs 1 0, get_or xs 2 0, get_or xs 3 0 ],
+     (wide xs 4, wide xs 12),
+     [ word xs 20, word xs 24, word xs 28, word xs 32 ])

@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
+
+from Rattle.control_packet.crate.needs use track_id-returns-then-id-gt4294967295-clause-complete-goal
+from Rattle.control_packet.specs use number
+from RattleGenerated.Prelude use List, [], ℕ, ◌∷◌, ◌+◌, ◌*◌, ◌-◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+-- A decimal suffix cannot make an out-of-range prefix valid again.
+monotone : (n : ℕ) (rest : List ℕ) → n ≤ number n rest
+monotone n [] = omega
+monotone n (d ∷ rest) = omega (monotone (10 * n + (d - 48)) rest)
+
+pub track_id-returns-then-id-gt4294967295-clause-complete {𝓁} : track_id-returns-then-id-gt4294967295-clause-complete-goal {𝓁}
+track_id-returns-then-id-gt4294967295-clause-complete known digits positive bound =
+    grind (with_elements, monotone known.id.result known.borrow-next.new)

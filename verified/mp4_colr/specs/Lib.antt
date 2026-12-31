@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, length, ltb, true, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌||◌, ◌∷◌
+from native.List use get_or
+
+-- Each numerical code occupies two bytes, most significant byte first.
+abbrev pub code : List ℕ → ℕ → ℕ
+code xs i = get_or xs i 0 * 256 + get_or xs (i + 1) 0
+
+abbrev pub numeric : List ℕ → Bool → Option (List (Option ℕ))
+numeric xs nclx =
+  cond (eqb (length xs) (cond nclx 11 10)
+        && cond nclx (eqb (get_or xs 10 0) 0 || eqb (get_or xs 10 0) 128) true
+        && ltb (code xs 4) 256 && ltb (code xs 6) 256 && ltb (code xs 8) 256)
+       (Some [ cond nclx (Some (cond (eqb (get_or xs 10 0) 128) 1 0)) None,
+               Some (code xs 4), Some (code xs 6), Some (code xs 8) ])
+       None
+
+-- A complete colour type other than nclc or nclx is deliberately ignored.
+abbrev pub parse : List ℕ → Option (List (Option ℕ))
+parse xs =
+  cond (ltb (length xs) 4) None
+    (cond (eqb (get_or xs 0 0) 110 && eqb (get_or xs 1 0) 99 && eqb (get_or xs 2 0) 108
+           && (eqb (get_or xs 3 0) 99 || eqb (get_or xs 3 0) 120))
+      (numeric xs (eqb (get_or xs 3 0) 120))
+      (Some [ None, None, None, None ]))

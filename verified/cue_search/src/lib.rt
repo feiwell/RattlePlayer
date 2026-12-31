@@ -1,0 +1,36 @@
+#![targets("x86_64-linux")]
+
+// One past the last cue <= value. Never add the two endpoints directly.
+#[total]
+pub fn upper_bound(xs: &[usize], value: usize) -> usize
+    ensures bound { result ≤ length xs.now }
+    ensures left { 0 < result → specs.at xs.now (result - 1) ≤ value }
+    ensures right { result < length xs.now → value < specs.at xs.now result }
+    ensures before { specs.sorted xs.now → (i : ℕ) → i < result → specs.at xs.now i ≤ value }
+    ensures after { specs.sorted xs.now → (i : ℕ) → result ≤ i → i < length xs.now → value < specs.at xs.now i }
+{
+    let mut lo = 0;
+    let mut hi = xs.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if xs[mid] <= value { lo = mid + 1; } else { hi = mid; }
+    }
+    lo
+}
+
+// The decoder's sync points must start at zero and have no duplicates.
+#[total]
+pub fn ordered(xs: &[usize], limit: usize) -> bool
+    ensures sound { result ≡ true → specs.ordered xs.now limit }
+    ensures complete { specs.ordered xs.now limit → result ≡ true }
+    ensures sorted { result ≡ true → specs.sorted xs.now }
+{
+    if xs.len() == 0 || xs[0] != 0 { return false; }
+    if xs[0] >= limit { return false; }
+    let mut i = 1;
+    while i < xs.len() {
+        if xs[i] >= limit || xs[i-1] >= xs[i] { return false; }
+        i += 1;
+    }
+    true
+}

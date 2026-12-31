@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.pcm_input.crate.given use decode-given
+from Rattle.pcm_input.specs use valid, frame
+from RattleGenerated.Prelude use length, true, ℕ, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub decode {𝓁} : decode-given {𝓁, _}
+decode = record {
+  loop-i = λ now.
+    let old = now.args.frames.old in
+    let cur = now.frames.old in
+    (valid now.width now.stride (length old) (length now.raw.now) ≡ true)
+    × (now.i ≤ length old) × (length cur ≡ length old)
+    × ((k : ℕ) → now.i ≤ k → k < length old → frame now.raw.now now.width now.stride cur k);
+  loop-i-measure = λ now. now.i;
+}

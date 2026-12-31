@@ -1,0 +1,61 @@
+#![targets("x86_64-linux")]
+
+// Count complete and partial source frames up to the video endpoint.
+// The caller checks that the sample rate is one the FIR supports.
+#[total]
+pub fn frames(duration: usize, scale: usize, rate: usize) -> Option<usize>
+    ensures exact { result ≡ specs.frames duration scale rate }
+    ensures bounds { (n : ℕ) → result ≡ Some n → (0 < n) × (n < 2 ^ 32) }
+    ensures ceiling { (n : ℕ) → result ≡ Some n → ((n - 1) * scale < duration * rate) × (duration * rate ≤ n * scale) }
+{
+    if scale == 0 || scale > 0xffffffff || duration == 0
+        || duration > (usize::MAX - scale) / 96000 || rate == 0 || rate > 96000 {
+        return None;
+    }
+    let count = (duration * rate + scale - 1) / scale;
+    if count == 0 || count > 0xffffffff { return None; }
+    Some(count)
+}
+
+#[inline]
+#[total]
+fn span(offset: usize, size: usize, file: usize) -> bool
+    ensures exact { result ≡ specs.span offset size file }
+{
+    size != 0 && offset <= file && size <= file - offset
+}
+
+#[inline]
+#[total]
+pub fn picture(offset: usize, size: usize, file: usize, pts: usize, minimum_pts: usize, duration: usize) -> bool
+    ensures exact { result ≡ specs.picture offset size file pts minimum_pts duration }
+    ensures sample { result ≡ true → (offset < offset + size) × (offset + size ≤ file) × (size ≤ 33554432) }
+    ensures next { result ≡ true → (minimum_pts < pts + 1) × (pts + 1 ≤ duration) }
+{
+    pts >= minimum_pts && pts < duration && size <= 32 * 1024 * 1024 && span(offset, size, file)
+}
+
+#[inline]
+#[total]
+pub fn audio(offset: usize, size: usize, file: usize, channels: usize, compressed: bool) -> bool
+    ensures exact { result ≡ specs.audio offset size file channels compressed }
+    ensures sample { result ≡ true → (offset < offset + size) × (offset + size ≤ file) }
+    ensures packet { result ≡ true → compressed ≡ true → size ≤ 8192 }
+    ensures pcm { result ≡ true → compressed ≡ false → (size / (2 * channels)) * (2 * channels) ≡ size }
+{
+    if channels == 0 || !span(offset, size, file) { return false; }
+    if compressed { return channels <= 6 && size <= 8192; }
+    channels <= 2 && size % (channels * 2) == 0
+}
+
+// Every audible source frame must land in an indexed AAC or AC-3 packet.
+#[total]
+pub fn compressed(count: usize, priming: usize, audible: usize, ac3: bool) -> bool
+    ensures exact { result ≡ specs.compressed count priming audible ac3 }
+    ensures samples { result ≡ true → (0 < audible) × (priming + audible ≤ count * specs.unit ac3) × (count * specs.unit ac3 ≤ 768000000) }
+    ensures index { (i : ℕ) → result ≡ true → i < audible → (priming + i) / specs.unit ac3 < count }
+{
+    if count > 500000 || audible == 0 { return false; }
+    let decoded = count * if ac3 { 1536 } else { 1024 };
+    priming <= decoded && audible <= decoded - priming
+}

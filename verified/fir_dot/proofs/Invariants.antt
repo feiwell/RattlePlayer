@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ◌-◌, ◌≤◌, ◌≡◌
+from Rattle.fir_dot.specs use allowed, bounded, sums
+from Rattle.fir_dot.crate.given use impl-Kernel-new-given, impl-Kernel-dot-given
+
+abbrev pub impl-Kernel-new {𝓁} : impl-Kernel-new-given {𝓁, _}
+impl-Kernel-new = record {
+    loop-i = λ now. (now.i ≤ 64) × allowed now.taps now.i;
+    loop-i-measure = λ now. 64 - now.i;
+}
+
+abbrev pub impl-Kernel-dot {𝓁} : impl-Kernel-dot-given {𝓁, _}
+impl-Kernel-dot = record {
+    loop-i = λ now.
+        (now.i ≤ 64) × bounded now.l now.i × bounded now.r now.i ×
+        ((now.l, now.r) ≡ sums now.input.now now.base now.self.now.taps now.i);
+    loop-i-measure = λ now. 64 - now.i;
+}

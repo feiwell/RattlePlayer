@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use length, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.cue_search.crate.given use upper_bound-given, ordered-given
+from Rattle.cue_search.specs use at, prefix
+
+abbrev pub upper_bound {𝓁} : upper_bound-given {𝓁, _}
+upper_bound = record {
+  loop-lo = λ now.
+    (now.lo ≤ now.hi) × (now.hi ≤ length now.xs.now) ×
+    (0 < now.lo → at now.xs.now (now.lo - 1) ≤ now.value) ×
+    (now.hi < length now.xs.now → now.value < at now.xs.now now.hi);
+  loop-lo-measure = λ now. now.hi - now.lo;
+}
+
+abbrev pub ordered {𝓁} : ordered-given {𝓁, _}
+ordered = record {
+  loop-i = λ now.
+    (0 < now.i) × (now.i ≤ length now.xs.now) ×
+    prefix now.xs.now now.limit now.i;
+  loop-i-measure = λ now. length now.xs - now.i;
+}

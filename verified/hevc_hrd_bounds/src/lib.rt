@@ -1,0 +1,26 @@
+#![targets("x86_64-linux")]
+
+/// Every sublayer needs at least three bits even without NAL/VCL entries
+/// (general, duration, count or general, within-CVS, low-delay).
+#[total]
+pub fn sublayers(count: usize, remaining: usize) -> Option<usize>
+    ensures exact { result ≡ specs.sublayers count remaining }
+    ensures bounds { (n : ℕ) → result ≡ Some n → (1 ≤ n) × (n ≤ 7) × (3 * n ≤ remaining) × (64 * n ≤ 448) }
+{
+    if count == 0 || count > 7 || 3 * count > remaining { return None; }
+    Some(count)
+}
+
+/// H.265 E.3.3. The caller supplies zero for an absent duration or an
+/// inferred cpb_cnt_minus1. NAL and VCL have the same entry syntax.
+#[total]
+pub fn entries(nal: bool, vcl: bool, duration_minus1: usize, cpb_minus1: usize) -> Option<usize>
+    ensures exact { result ≡ specs.entries nal vcl duration_minus1 cpb_minus1 }
+    ensures bounds { (n : ℕ) → result ≡ Some n → (duration_minus1 ≤ 2047) × (cpb_minus1 ≤ 31) × (n ≤ 64) }
+{
+    if duration_minus1 > 2047 || cpb_minus1 > 31 { return None; }
+    let count = cpb_minus1 + 1;
+    let first = if nal { count } else { 0 };
+    let second = if vcl { count } else { 0 };
+    Some(first + second)
+}

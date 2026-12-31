@@ -1,0 +1,66 @@
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+mod wave;
+mod control;
+mod audio;
+mod flac;
+mod mp3;
+mod mp3_tables;
+mod layer3;
+mod synthesis;
+mod video;
+mod frame_cache;
+mod sdr_preview;
+mod video_color;
+mod avi;
+mod isobmff;
+mod ebml;
+mod mkv;
+mod ac3;
+mod ac3_alloc;
+mod ac3_synth;
+mod bits;
+mod avc;
+mod hevc;
+mod hevc_hrd;
+mod hevc_params;
+mod hevc_cabac;
+mod hevc_coeff;
+mod hevc_transform;
+mod hevc_intra;
+mod hevc_inter;
+mod hevc_dpb;
+mod hevc_mv;
+mod hevc_mc;
+mod hevc_filter;
+mod cavlc;
+mod intra;
+mod inter;
+mod deblock;
+mod cabac;
+mod cabac_tables;
+mod syntax;
+mod high;
+mod dpb;
+mod aac;
+mod aac_tables;
+mod aac_synth;
+
+fn read(dst: &mut [u8]) -> usize {
+    match std::io::read(0, dst) {
+        Ok(n) => n,
+        Err(_) => 0,
+    }
+}
+
+fn write(src: &[u8]) -> usize {
+    match std::io::write(1, src) {
+        Ok(n) => n,
+        Err(_) => 0,
+    }
+}
+
+fn main() -> u8 {
+    if wave::run() { 0 } else { 1 }
+}

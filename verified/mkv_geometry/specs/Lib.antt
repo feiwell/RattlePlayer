@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, ltb, not, true, ℕ,
+    ◌&&◌, ◌+◌, ◌-◌, ◌^◌, ◌||◌, ◌∷◌
+from native.List use get_or, set
+
+abbrev pub slot : ℕ → Option ℕ
+slot id =
+  cond (eqb id 21708) (Some 0)
+    (cond (eqb id 21691) (Some 1)
+      (cond (eqb id 21725) (Some 2)
+        (cond (eqb id 21674) (Some 3)
+          (cond (eqb id 21682) (Some 4)
+            (cond (eqb id 21680) (Some 5) (cond (eqb id 21690) (Some 6) None))))))
+
+abbrev pub present : Option ℕ → Bool
+present x = elim x [ Some _ ↦ true | None ↦ false ]
+
+abbrev pub fallback : Option ℕ → ℕ → ℕ
+fallback x d = elim x [ Some v ↦ v | None ↦ d ]
+
+abbrev pub add : List (Option ℕ) → ℕ → Option ℕ → Option (List (Option ℕ))
+add fields i raw =
+  cond (ltb i 7 && not (present (get_or fields i None)) && (ltb i 5 || present raw))
+       (Some (set fields i (Some (fallback raw 0)))) None
+
+abbrev pub valid : ℕ → Bool
+valid n = ltb 0 n && ltb n (2 ^ 32)
+
+abbrev pub dimension : Option ℕ → ℕ → Option ℕ
+dimension x d =
+  let n = fallback x d in
+  cond (valid n) (Some n) None
+
+abbrev pub display : ℕ → ℕ → ℕ → Option ℕ → Option ℕ → Option (Option (ℕ × ℕ))
+display width height unit x y =
+  let w = fallback x width in
+  let h = fallback y height in
+  cond (ltb unit 5)
+    (cond (present x || present y)
+      (cond ((eqb unit 0 || (present x && present y)) && valid w && valid h)
+            (Some (Some (w, h))) None)
+      (Some None))
+    None
+
+abbrev pub visible : ℕ → ℕ → List ℕ → Bool
+visible width height crop =
+  ltb (get_or crop 0 0 + get_or crop 2 0) width &&
+  ltb (get_or crop 1 0 + get_or crop 3 0) height
+
+abbrev pub resolve : ℕ → ℕ → List (Option ℕ) → Option (List ℕ × Option (ℕ × ℕ))
+resolve width height fields =
+  let left = fallback (get_or fields 0 None) 0 in
+  let top = fallback (get_or fields 1 None) 0 in
+  let right = fallback (get_or fields 2 None) 0 in
+  let bottom = fallback (get_or fields 3 None) 0 in
+  let crop = [ left, top, right, bottom ] in
+  let x = width - (left + right) in
+  let y = height - (top + bottom) in
+  let unit = fallback (get_or fields 4 None) 0 in
+  cond (visible width height crop)
+    (elim (display x y unit (get_or fields 5 None) (get_or fields 6 None))
+      [ Some p ↦ Some (crop, p) | None ↦ None ]) None

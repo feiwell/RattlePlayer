@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, cond, leb, ℕ, ◌*◌, ◌+◌, ◌&&◌
+
+abbrev pub sublayers : ℕ → ℕ → Option ℕ
+sublayers count remaining =
+    cond (leb 1 count && leb count 7 && leb (3 * count) remaining) (Some count) None
+
+abbrev pub entries : Bool → Bool → ℕ → ℕ → Option ℕ
+entries nal vcl duration cpb =
+    let n = cpb + 1 in
+    cond (leb duration 2047 && leb cpb 31)
+         (Some (cond nal n 0 + cond vcl n 0)) None

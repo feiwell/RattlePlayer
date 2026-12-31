@@ -1,0 +1,56 @@
+#![targets("x86_64-linux")]
+
+// The caller may provide only the 8 or 16 header bytes for a file box.
+// "remaining" counts the entire available span including the header.
+#[total]
+pub fn extent(header: &[u8], remaining: usize) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.extent header.now remaining }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (8 ≤ p.0) × (p.0 ≤ length header.now) × (p.0 ≤ p.1) × (p.1 ≤ remaining) }
+    ensures step { (p : ℕ × ℕ) (pos end : ℕ) → result ≡ Some p → pos + remaining ≡ end → (pos < pos + p.0) × (pos + p.0 ≤ pos + p.1) × (pos + p.1 ≤ end) }
+{
+    if header.len() < 8 || remaining < 8 { return None; }
+    let size = u32::from_be_bytes([header[0], header[1], header[2], header[3]]) as usize;
+    if size == 1 {
+        if header.len() < 16 { return None; }
+        let large = u64::from_be_bytes([header[8], header[9], header[10], header[11],
+                                        header[12], header[13], header[14], header[15]]) as usize;
+        if large < 16 || large > remaining { return None; }
+        return Some((16, large));
+    }
+    // A zero size consumes the remaining span in this parser.
+    if size == 0 { return Some((8, remaining)); }
+    if size < 8 || size > remaining { return None; }
+    Some((8, size))
+}
+
+pub const MAX_ENTRIES: usize = 500000;
+
+// Version-zero FullBox containing a u32 row count and fixed-width records.
+#[total]
+pub fn table(data: &[u8], stride: usize) -> Option<usize>
+    ensures exact { result ≡ specs.table data.now stride }
+    ensures bounds { (count : ℕ) → result ≡ Some count → (0 < count) × (count ≤ 500000) × (0 < stride) × (8 + count * stride ≡ length data.now) }
+    ensures row { (count i : ℕ) → result ≡ Some count → i < count → 8 + i * stride + stride ≤ length data.now }
+{
+    if data.len() < 8 || stride == 0 { return None; }
+    if u32::from_be_bytes([data[0], data[1], data[2], data[3]]) != 0 { return None; }
+    let count = u32::from_be_bytes([data[4], data[5], data[6], data[7]]) as usize;
+    if count == 0 || count > MAX_ENTRIES { return None; }
+    if data.len()-8 != count.checked_mul(stride)? { return None; }
+    Some(count)
+}
+
+// Pixel aspect ratio scales presentation geometry, not the decoded planes.
+// Keep the full precision and leave the display ratio unreduced.
+#[total]
+pub fn pasp(data: &[u8], width: usize, height: usize) -> Option<(usize, usize)>
+    ensures exact { result ≡ specs.pasp data.now width height }
+    ensures bounds { (p : ℕ × ℕ) → result ≡ Some p → (0 < p.0) × (0 < p.1) × (p.0 < 2 ^ 44) × (p.1 < 2 ^ 44) }
+    ensures ratio { (p : ℕ × ℕ) → result ≡ Some p → (p.0 ≡ width * specs.size32 data.now) × (p.1 ≡ height * specs.second32 data.now) }
+{
+    if data.len() != 8 || width == 0 || width > 4096 || height == 0 || height > 2160 { return None; }
+    let x = u32::from_be_bytes([data[0], data[1], data[2], data[3]]) as usize;
+    let y = u32::from_be_bytes([data[4], data[5], data[6], data[7]]) as usize;
+    if x == 0 || y == 0 { return None; }
+    Some((width * x, height * y))
+}

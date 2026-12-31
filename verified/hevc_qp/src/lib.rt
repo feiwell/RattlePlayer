@@ -1,0 +1,36 @@
+#![targets("x86_64-linux")]
+
+/// Map luma QP-prime to chroma QP-prime for the existing 4:2:0 path.
+#[inline]
+#[total]
+pub fn chroma_qp(qp: usize, offset: i32, depth: usize) -> usize
+    ensures exact { result ≡ specs.chroma qp offset depth }
+    ensures bounded { result ≤ 51 + specs.bias depth }
+    ensures monotone { (q : ℕ) (o : ℤ) → qp ≤ q → offset ≤ℤ o → result ≤ specs.chroma q o depth }
+    ensures step { specs.chroma (qp + 1) offset depth ≤ result + 1 }
+{
+    let bias = if depth == 10 { 12usize } else { 0 };
+    let shifted = qp.min(51+bias) as i64 + offset as i64;
+    let q = shifted.max(0).min((57+bias) as i64) as usize;
+    if q < 30+bias { q }
+    else if q < 34+bias { q-1 }
+    else if q < 44+bias { (q+bias+32)/2 }
+    else { q-6 }
+}
+
+/// Apply a signed CU delta in the legal QP-prime period.
+#[inline]
+#[total]
+pub fn update(qp: usize, delta: i32, depth: usize) -> Option<usize>
+    ensures exact { result ≡ specs.update qp delta depth }
+    ensures bounded { (q : ℕ) → result ≡ Some q → q < 52 + specs.bias depth }
+    ensures identity { delta ≡ pos 0 → (q : ℕ) → result ≡ Some q → q ≡ qp }
+{
+    let period = match depth { 8 => 52usize, 10 => 64usize, _ => return None };
+    let half = (period/2) as i32;
+    if qp >= period || delta < -half || delta >= half { return None; }
+    let v = qp as i32 + delta;
+    if v < 0 { Some((v + period as i32) as usize) }
+    else if v >= period as i32 { Some((v - period as i32) as usize) }
+    else { Some(v as usize) }
+}

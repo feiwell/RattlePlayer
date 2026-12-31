@@ -1,0 +1,55 @@
+from native.List use get_or
+from RattleGenerated.Prelude use
+    Bool, List, length, None, Option, Some, cond, eqb, leb, ltb, not, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌^◌, ◌||◌
+
+-- The marker has one bit above the 7*n payload bits of an n-byte VINT.
+abbrev pub short : ℕ → Bool
+short m = eqb m (2 ^ 7) || eqb m (2 ^ 14) || eqb m (2 ^ 21) || eqb m (2 ^ 28)
+
+abbrev pub size_marker : ℕ → Bool
+size_marker m =
+  short m || eqb m (2 ^ 35) || eqb m (2 ^ 42) || eqb m (2 ^ 49) || eqb m (2 ^ 56)
+
+-- The largest data value in the next shorter representation is reserved,
+-- so that value starts the next width. A one-byte ID may be 0x80.
+abbrev pub element_id : ℕ → ℕ → Option ℕ
+element_id v m =
+  cond (short m && leb (m / 128) (v + 1) && ltb (v + 1) m) (Some (m + v)) None
+
+-- In a single-segment file the outer Segment consumes the file remainder.
+-- All other elements require a known size, even when their parent ends at EOF.
+abbrev pub stop : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Option ℕ
+stop id start parent file size m segment =
+  let seg = eqb id 408125543 in
+  let unknown = eqb (size + 1) m in
+  let end = cond unknown file (start + size) in
+  let allowed = cond segment (seg && eqb end file) (not seg && not unknown) in
+  cond (size_marker m && ltb size m && allowed && leb start end && leb end parent && leb parent file)
+       (Some end) None
+
+-- The first set bit of the first byte determines the number of octets.
+abbrev pub width : ℕ → ℕ
+width b =
+  cond (leb 128 b) 1 (cond (leb 64 b) 2 (cond (leb 32 b) 3 (cond (leb 16 b) 4
+    (cond (leb 8 b) 5 (cond (leb 4 b) 6 (cond (leb 2 b) 7 8))))))
+
+-- Numeric value of a big-endian prefix of between one and eight octets.
+abbrev pub prefix : List ℕ → ℕ → ℕ
+prefix xs n =
+  let b1 = get_or xs 0 0 in
+  let b2 = 256 * b1 + get_or xs 1 0 in
+  let b3 = 256 * b2 + get_or xs 2 0 in
+  let b4 = 256 * b3 + get_or xs 3 0 in
+  let b5 = 256 * b4 + get_or xs 4 0 in
+  let b6 = 256 * b5 + get_or xs 5 0 in
+  let b7 = 256 * b6 + get_or xs 6 0 in
+  let b8 = 256 * b7 + get_or xs 7 0 in
+  cond (eqb n 1) b1 (cond (eqb n 2) b2 (cond (eqb n 3) b3 (cond (eqb n 4) b4
+    (cond (eqb n 5) b5 (cond (eqb n 6) b6 (cond (eqb n 7) b7 b8))))))
+
+abbrev pub vint : List ℕ → Option (ℕ × ℕ × ℕ)
+vint xs =
+  let b = get_or xs 0 0 in
+  let n = width b in
+  let m = 128 ^ n in
+  cond (ltb 0 b && leb n (length xs)) (Some (prefix xs n - m, m, n)) None

@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, cond, eqb, leb, ltb, max, min, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+
+abbrev pub valid_rate : ℕ → Bool
+valid_rate hz = ltb 0 hz && leb hz 96000
+
+abbrev pub seek : ℕ → ℕ → ℕ → ℕ → Option (ℕ × ℕ)
+seek size target quantum hz =
+    let p = cond (ltb target size) (target - target % quantum) size in
+    let first = cond (eqb hz 48000) p (p - 31) in
+    cond (valid_rate hz && ltb 0 quantum) (Some (p, first)) None
+
+-- A valid block never consumes more than 20 ms of source audio.
+abbrev pub valid_block : ℕ → ℕ → Bool
+valid_block n hz = valid_rate hz && ltb 0 n && leb (50 * n) hz
+
+abbrev pub output_frames : ℕ → ℕ → Option ℕ
+output_frames n hz = cond (valid_block n hz) (Some ((n * 48000 + hz - 1) / hz)) None
+
+abbrev pub window : ℕ → ℕ → ℕ → ℕ → Bool → Option (ℕ × ℕ × ℕ)
+window size p block hz cached =
+    let count = min block (size - p) in
+    let direct = eqb hz 48000 in
+    let begin = cond direct 0 (cond cached 63 (31 - p)) in
+    let stop = cond direct count (max begin (31 + min (size - p) (count + 32))) in
+    cond (valid_block block hz && ltb p size) (Some (count, begin, stop)) None
+
+-- Source coordinates of the next read. The previous block may already
+-- have consumed all available lookahead near the end of the stream.
+abbrev pub first : ℕ → ℕ → ℕ → Bool → ℕ
+first size p hz cached =
+    cond (eqb hz 48000) p (cond cached (min size (p + 32)) (p - 31))
+
+abbrev pub stop : ℕ → ℕ → ℕ → ℕ → ℕ
+stop size p n hz = min size (p + n + cond (eqb hz 48000) 0 32)
+
+abbrev pub bytes : ℕ → ℕ → ℕ → Option ℕ
+bytes begin end stride =
+    cond (leb begin end && leb end 1983 && ltb 0 stride && leb stride 8)
+         (Some ((end - begin) * stride)) None
+
+abbrev pub byte_offset : ℕ → ℕ → ℕ → Option ℕ
+byte_offset base frame stride =
+    let offset = base + frame * stride in
+    cond (ltb 0 stride && leb stride 8 && ltb offset (2 ^ 64)) (Some offset) None

@@ -1,0 +1,44 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+PLAYER_DEPS = [
+    "@rattle//library/std",
+    "//verified/audio_window",
+    "//verified/color_rules",
+    "//verified/control_packet",
+    "//verified/cue_search",
+    "//verified/display_ratio",
+    "//verified/ebml_bounds",
+    "//verified/fir_dot",
+    "//verified/frame_layout",
+    "//verified/hevc_hrd_bounds",
+    "//verified/hevc_order",
+    "//verified/hevc_qp",
+    "//verified/mkv_geometry",
+    "//verified/mono_pcm",
+    "//verified/movie_bounds",
+    "//verified/mp4_box",
+    "//verified/mp4_colr",
+    "//verified/nal_span",
+    "//verified/pcm_gain",
+    "//verified/pcm_input",
+    "//verified/quantize",
+    "//verified/slice_rows",
+    "//verified/wave_layout",
+]
+
+# Normal development, playback and packaging all use this target.
+rattle_binary(
+    name = "rattleplayer",
+    deps = PLAYER_DEPS,
+    proved = False,
+    o3 = True,
+    whole_program = True,
+    crate_features = ["simd"],
+)
+
+# Keep the original crate name for existing contracts, with separate outputs.
+rattle_binary(
+    name = "rattleplayer.checked",
+    deps = PLAYER_DEPS,
+    tags = ["manual"],
+)

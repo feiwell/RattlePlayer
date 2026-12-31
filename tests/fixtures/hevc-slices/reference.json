@@ -1,0 +1,119 @@
+{
+  "i.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 8,
+    "ctu": 32,
+    "slices": 2,
+    "index_sha256": "5ff1f0afd758cc56539f3c6599f685e5c18a228125e05d4eef5b4319730322d9",
+    "yuv_sha256": "427ca391221f27720c26eaa7ebefaa66ec5c1e560f4de2b3f5ee2999d08d802c"
+  },
+  "p.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 8,
+    "ctu": 32,
+    "slices": 2,
+    "index_sha256": "98be0c75c021bab4b6bca5c9021e70721d5e77d815b289df76ee96359621117d",
+    "yuv_sha256": "2180c1de69ac1ecd3fbc8a44a303b3d8a50c922e23056be7e36b42a56143f1ac"
+  },
+  "b.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 8,
+    "ctu": 32,
+    "slices": 2,
+    "index_sha256": "2d7352eaafc33e98f6e0b9b27d9dd713e63a1e4ff82c4107d6952a3a18361acf",
+    "yuv_sha256": "2c5110a683c4f76735e11bd4a643c4e2eb13654d3c37b38bef0ec9c28a33ae5f"
+  },
+  "ten.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 10,
+    "ctu": 32,
+    "slices": 2,
+    "index_sha256": "6e567bd115249693d3306f622e2a160597bbd14f5c219e40212ef6808686d069",
+    "yuv_sha256": "fc486ac62db6920f76e06786a2d512231839f05b774dcc561108072eaa55ad34"
+  },
+  "i10.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 10,
+    "ctu": 64,
+    "slices": 3,
+    "index_sha256": "92aaf28f2e95e093895efdc8f9af4c0b29d26ce5e0a5792a3070546cd219784e",
+    "yuv_sha256": "28c2835a27e1f5749cf17b1123986f3e7d4bee01ecf4e6e0e8b3fc1267c056ae"
+  },
+  "p10.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 10,
+    "ctu": 32,
+    "slices": 3,
+    "index_sha256": "f36a9caa6eb28833c480e0a0fb2a57ff4086582e07abd6ce4295a7e856a9f760",
+    "yuv_sha256": "f35ab7f406599cb90a7e35676617442340764a282cd876dfe3f9199df308c006"
+  },
+  "sao.mp4": {
+    "width": 320,
+    "height": 192,
+    "depth": 8,
+    "ctu": 32,
+    "slices": 2,
+    "index_sha256": "e54985748835301b6297cb3502c64f2de2c50436e6eb0ab1d681a8d7ccc021f1",
+    "yuv_sha256": "9bf88c9c04958ff54a0c288529fb9e8cc4b2a6a96ba0a04cdaed8b2d1c085e94"
+  },
+  "filter.mp4": {
+    "width": 320,
+    "height": 256,
+    "depth": 8,
+    "ctu": 64,
+    "slices": 4,
+    "index_sha256": "3e205f0e8fb7dc95d9f5be3f8e89e7be117aef8f1f3b406d71b8b936fc3094b7",
+    "yuv_sha256": "b10e1b44d9535afe727fb9d3fe9cb7cfa952e6ff553a88407770a8e96c071bc9"
+  },
+  "crop.mp4": {
+    "width": 318,
+    "height": 238,
+    "depth": 10,
+    "ctu": 32,
+    "slices": 4,
+    "index_sha256": "b4187a3aae0e2171c1b18ab09426245152f3b5d5469859f622b092bd794c07d1",
+    "yuv_sha256": "e5e61d1f910a758918c01c37cb6d3da14a72e26c67a584f777fa4c21a5a15dc2"
+  },
+  "open.mp4": {
+    "width": 318,
+    "height": 194,
+    "depth": 8,
+    "ctu": 64,
+    "slices": 2,
+    "index_sha256": "fbbc1c9a7bd5c7993c4d7be7ff4a3773705f7e891261954d7db3c9b1432954b6",
+    "yuv_sha256": "5b391a394f766d6032b2c3cb2fd270b12b14e82504608808c076bf142bcc9687"
+  },
+  "open10.mp4": {
+    "width": 320,
+    "height": 224,
+    "depth": 10,
+    "ctu": 32,
+    "slices": 4,
+    "index_sha256": "ea34aa6a0e9626d9867da62d637c1fc6adb81ecc6b8c780b460ae8c959100a6d",
+    "yuv_sha256": "4c126878ed2f5fd0c57f62909f7200557f81d1d1cf369576c44b15f37b41b95a"
+  },
+  "Twilight-Slices10.mp4": {
+    "width": 480,
+    "height": 270,
+    "depth": 10,
+    "ctu": 64,
+    "slices": 3,
+    "index_sha256": "fb7f4f40c3e85d17c0884f580be3d41de226b5230cbcc6566cf22f96427b7a73",
+    "yuv_sha256": "5e7150c88195955fd53194fa41f3f25d29191653f2d86e35a7b4d9b902a6457c"
+  },
+  "Twilight-Slices10.mkv": {
+    "width": 480,
+    "height": 270,
+    "depth": 10,
+    "ctu": 64,
+    "slices": 3,
+    "index_sha256": "cade51a8c40d01f53cb24dff5d5697548f538a05be56950cc489d246e828a0cc",
+    "yuv_sha256": "5e7150c88195955fd53194fa41f3f25d29191653f2d86e35a7b4d9b902a6457c"
+  }
+}

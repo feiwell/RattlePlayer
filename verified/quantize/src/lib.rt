@@ -1,0 +1,15 @@
+#![targets("x86_64-linux")]
+
+// Q31 × Q24 to Q15. Even |i64::MIN| + 2^39 fits in u64.
+#[total]
+pub fn s16(value: i64) -> i16
+    ensures exact { result ≡ specs.saturated value }
+    ensures nearest { specs.nearest value result }
+{
+    let rounded = (value.unsigned_abs() + (1u64 << 39)) >> 40;
+    if value < 0 {
+        (-(rounded.min(32768) as i32)) as i16
+    } else {
+        rounded.min(32767) as i16
+    }
+}

@@ -1,0 +1,72 @@
+#![targets("x86_64-linux")]
+
+// Translate the Matroska Range enumeration to the full-range flag.
+#[total]
+pub fn range(value: usize) -> Option<Option<u8>>
+    ensures exact { result ≡ specs.range value }
+{
+    match value {
+        1 => Some(Some(0)),
+        2 => Some(Some(1)),
+        0 | 3 => Some(None),
+        _ => None,
+    }
+}
+
+#[total]
+fn code(stream: Option<u8>, container: Option<u8>) -> u8
+    ensures exact { result ≡ specs.code stream container }
+{
+    if let Some(value) = stream {
+        if value != 2 { return value; }
+    }
+    container.unwrap_or(2)
+}
+
+// Full range, primaries, transfer, matrix. Each field falls back independently.
+#[total]
+pub fn resolve(stream: [Option<u8>; 4], container: [Option<u8>; 4]) -> [u8; 4]
+    ensures exact { result ≡ specs.resolve stream container }
+{
+    [stream[0].unwrap_or(container[0].unwrap_or(0)),
+     code(stream[1], container[1]),
+     code(stream[2], container[2]),
+     code(stream[3], container[3])]
+}
+
+// RFC 9559 Colour. The ID order differs from our four protocol fields.
+#[total]
+pub fn matroska_slot(id: usize) -> Option<usize>
+    ensures exact { result ≡ specs.slot id }
+    ensures bound { (i : ℕ) → result ≡ Some i → i < 4 }
+{
+    match id {
+        0x55b9 => Some(0), // Range
+        0x55bb => Some(1), // Primaries
+        0x55ba => Some(2), // TransferCharacteristics
+        0x55b1 => Some(3), // MatrixCoefficients
+        _ => None,
+    }
+}
+
+// A Range of 0 or 3 maps to None but still counts as present.
+type Colour = ([Option<u8>; 4], [bool; 4]);
+
+#[total]
+pub fn matroska_add(mut state: Colour, slot: usize, raw: Option<usize>) -> Option<Colour>
+    ensures exact { result ≡ specs.add state slot raw }
+{
+    if slot >= 4 || state.1[slot] { return None; }
+    let field;
+    if slot == 0 {
+        // Only Range has a zero default and allows an empty integer (§4.4).
+        field = range(raw.unwrap_or(0))?;
+    } else {
+        let value = raw?;
+        if value > 255 { return None; }
+        field = Some(value as u8);
+    }
+    state.0[slot] = field;
+    state.1[slot] = true;
+    Some(state)
+}

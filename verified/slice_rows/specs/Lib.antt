@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use
+    Bool, List, length, true, ◌≡◌, ◌≢◌, None, Option, Some, cond, eqb, leb, ltb, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+
+from native.List use get_or
+
+abbrev pub cells : ℕ → ℕ → ℕ
+cells pixels log2 = (pixels + 2 ^ log2 - 1) / 2 ^ log2
+
+abbrev pub valid : ℕ → ℕ → ℕ → Bool
+valid width height log2 =
+    ltb 0 width && leb width 4096 && ltb 0 height && leb height 2160 &&
+    leb 4 log2 && leb log2 6
+
+abbrev pub span : ℕ → ℕ → ℕ → ℕ → ℕ → Bool → ℕ → Option (ℕ × ℕ)
+span width height log2 start stop wpp entries =
+    let cols = cells width log2 in
+    let rows = cells height log2 in
+    let wanted = cond wpp ((stop - start) / cols - 1) 0 in
+    cond (valid width height log2 && ltb start stop && leb stop (cols * rows) &&
+          eqb (start % cols) 0 && eqb (stop % cols) 0 && eqb entries wanted)
+         (Some (start / cols, stop / cols)) None
+
+-- Use only CTU origins for the pixel bounds: the last cell can be partial.
+abbrev pub covers : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+covers width height log2 start stop row col =
+    let cols = cells width log2 in
+    let index = row * cols + col in
+    (start ≤ index) × (index < stop) × (index < cols * cells height log2)
+
+-- The first field of each plan element is an absolute CTU address.
+-- The implicit address just beyond the plan is the end of the picture.
+abbrev pub addr : List (ℕ × ℕ) → ℕ → ℕ → ℕ
+addr plan total i = (get_or plan i (total, 0)).0
+
+abbrev pub row_at : List (ℕ × ℕ) → ℕ → ℕ → ℕ → ℕ
+row_at plan cols rows i = addr plan (cols * rows) i / cols
+
+abbrev pub checked : ℕ → ℕ → ℕ → Bool → List (ℕ × ℕ) → ℕ → Type 0
+checked w h log2 wpp plan n =
+    let total = cells w log2 * cells h log2 in
+    (i : ℕ) → i < n →
+        span w h log2 (addr plan total i) (addr plan total (i + 1)) wpp (get_or plan i (total, 0)).1 ≢ None
+
+abbrev pub intervals : ℕ → ℕ → ℕ → Bool → List (ℕ × ℕ) → ℕ → Type 0
+intervals w h log2 wpp plan n =
+    let total = cells w log2 * cells h log2 in
+    let a = row_at plan (cells w log2) (cells h log2) in
+    (i : ℕ) → i < n →
+        span w h log2 (addr plan total i) (addr plan total (i + 1)) wpp (get_or plan i (total, 0)).1
+          ≡ Some (a i, a (i + 1))
+
+abbrev pub picture : ℕ → ℕ → ℕ → Bool → List (ℕ × ℕ) → Type 0
+picture w h log2 wpp plan =
+    (valid w h log2 ≡ true) × (0 < length plan) ×
+    (addr plan (cells w log2 * cells h log2) 0 ≡ 0) ×
+    checked w h log2 wpp plan (length plan)
+
+abbrev pub steps : (ℕ → ℕ) → ℕ → Type 0
+steps a n = (i : ℕ) → i < n → a i < a (i + 1)
+
+abbrev pub owns : (ℕ → ℕ) → ℕ → ℕ → ℕ → Type 0
+owns a n row i = (i < n) × (a i ≤ row) × (row < a (i + 1))
+
+abbrev pub unique : (ℕ → ℕ) → ℕ → ℕ → Type 0
+unique a n rows =
+    (r : ℕ) → r < rows → (i : ℕ) × owns a n r i × ((j : ℕ) → owns a n r j → j ≡ i)

@@ -1,0 +1,85 @@
+#![targets("x86_64-linux")]
+
+#[total]
+fn short(marker: usize) -> bool
+    ensures exact { result ≡ specs.short marker }
+{
+    marker == 128 || marker == 16384 || marker == 2097152 || marker == 268435456
+}
+
+#[total]
+fn size_marker(marker: usize) -> bool
+    ensures exact { result ≡ specs.size_marker marker }
+{
+    short(marker) || marker == 1 << 35 || marker == 1 << 42 || marker == 1 << 49 || marker == 1 << 56
+}
+
+// Reattach the one marker bit above VINT_DATA only for canonical IDs.
+#[total]
+pub fn element_id(value: usize, marker: usize) -> Option<usize>
+    ensures exact { result ≡ specs.element_id value marker }
+    ensures bounds { (id : ℕ) → result ≡ Some id → (128 ≤ id) × (id < 536870911) }
+{
+    if !short(marker) { return None; }
+    if value < marker / 128 - 1 || value >= marker - 1 { return None; }
+    Some(marker + value)
+}
+
+// Payload offsets are absolute. The size VINT may be wider than necessary.
+#[total]
+pub fn stop(id: usize, start: usize, parent: usize, file: usize, size: usize, marker: usize, segment: bool) -> Option<usize>
+    ensures exact { result ≡ specs.stop id start parent file size marker segment }
+    ensures bounds { (end : ℕ) → result ≡ Some end → (start ≤ end) × (end ≤ parent) × (parent ≤ file) }
+    ensures known { (end : ℕ) → result ≡ Some end → size + 1 < marker → end ≡ start + size }
+    ensures unknown { (end : ℕ) → result ≡ Some end → size + 1 ≡ marker → (segment ≡ true) × (id ≡ 408125543) × (end ≡ file) }
+{
+    if start > parent || parent > file || !size_marker(marker) || size >= marker { return None; }
+    if segment {
+        if id != 0x18538067 || parent != file { return None; }
+    } else if id == 0x18538067 {
+        return None;
+    }
+    if size == marker - 1 {
+        return if segment { Some(file) } else { None };
+    }
+    if size > parent - start { return None; }
+    let end = start + size;
+    if segment && end != file { return None; }
+    Some(end)
+}
+
+// Return the payload, the marker and the number of bytes consumed. Check
+// the accumulated prefix at each width. The preceding branch guarantees
+// each multiply by 256 fits in 64 bits, even for eight-byte VINTs.
+#[total]
+pub fn vint(input: &[u8]) -> Option<(usize, usize, usize)>
+    ensures exact { result ≡ specs.vint input.now }
+    ensures bounds { (p : ℕ × ℕ × ℕ) → result ≡ Some p → (p.0 < p.1) × (1 ≤ p.2) × (p.2 ≤ 8) × (p.2 ≤ length input.now) }
+    ensures marker { (p : ℕ × ℕ × ℕ) → result ≡ Some p → p.1 ≡ 128 ^ p.2 }
+{
+    if input.len() < 1 { return None; }
+    let value = input[0] as usize;
+    if value >= 1usize << 7 { return Some((value - (1usize << 7), 1usize << 7, 1)); }
+    if input.len() < 2 { return None; }
+    let value = value * 256 + input[1] as usize;
+    if value >= 1usize << 14 { return Some((value - (1usize << 14), 1usize << 14, 2)); }
+    if input.len() < 3 { return None; }
+    let value = value * 256 + input[2] as usize;
+    if value >= 1usize << 21 { return Some((value - (1usize << 21), 1usize << 21, 3)); }
+    if input.len() < 4 { return None; }
+    let value = value * 256 + input[3] as usize;
+    if value >= 1usize << 28 { return Some((value - (1usize << 28), 1usize << 28, 4)); }
+    if input.len() < 5 { return None; }
+    let value = value * 256 + input[4] as usize;
+    if value >= 1usize << 35 { return Some((value - (1usize << 35), 1usize << 35, 5)); }
+    if input.len() < 6 { return None; }
+    let value = value * 256 + input[5] as usize;
+    if value >= 1usize << 42 { return Some((value - (1usize << 42), 1usize << 42, 6)); }
+    if input.len() < 7 { return None; }
+    let value = value * 256 + input[6] as usize;
+    if value >= 1usize << 49 { return Some((value - (1usize << 49), 1usize << 49, 7)); }
+    if input.len() < 8 { return None; }
+    let value = value * 256 + input[7] as usize;
+    if value >= 1usize << 56 { return Some((value - (1usize << 56), 1usize << 56, 8)); }
+    None
+}

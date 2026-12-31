@@ -1,0 +1,40 @@
+#![targets("x86_64-linux")]
+
+ghost { from RattleIntegers.Integer use magnitude };
+
+#[total]
+pub fn scale(sample: i16, percent: u8) -> i16
+    ensures exact { result ≡ specs.scaled sample percent }
+    ensures nearest { specs.nearest sample percent result }
+    ensures bounded { magnitude result ≤ magnitude sample }
+    ensures silent { percent ≡ 0 → result ≡ pos 0 }
+    ensures unity { 100 ≤ percent → result ≡ sample }
+{
+    let level = if percent > 100 { 100 } else { percent };
+    // Widen before negation so the magnitude of i16::MIN fits.
+    let wide = sample as i32;
+    let amplitude = if wide < 0 { -wide } else { wide };
+    let rounded = ((amplitude as u32 * level as u32 + 50) / 100) as i32;
+    let signed = if wide < 0 { -rounded } else { rounded };
+    signed as i16
+}
+
+// A partial little-endian sample is rejected before the first write.
+#[total]
+pub fn apply(buf: &mut [u8], percent: u8) -> bool
+    ensures accepted { result ≡ eqb (length buf.old % 2) 0 }
+    ensures rejected { result ≡ false → buf.new ≡ buf.old }
+    ensures size { length buf.new ≡ length buf.old }
+    ensures samples { result ≡ true → (k : ℕ) → k < length buf.old / 2 → specs.applied buf.old buf.new k percent }
+{
+    if buf.len() % 2 != 0 { return false; }
+    let mut i = buf.len()/2;
+    while i > 0 {
+        i -= 1;
+        let sample = i16::from_le_bytes([buf[2*i], buf[2*i+1]]);
+        let bytes = scale(sample, percent).to_le_bytes();
+        buf[2*i] = bytes[0];
+        buf[2*i+1] = bytes[1];
+    }
+    true
+}
